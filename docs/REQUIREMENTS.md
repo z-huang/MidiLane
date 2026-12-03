@@ -74,6 +74,7 @@ experiment results (model-generated MIDI) takes no UI work. Others should be abl
 - ✅ **Export / download**: `"download"` transport item (direct single format or a format menu) and `exportSong` / `player.export` → WAV, MP3, Opus (offline render, mixer applied) or the MIDI file
 - ✅ Headless `Player`; composable `ArrangementView` / `PianoRollView` / `TransportBar` with a shared `Viewport`
 - ✅ docs: README, API.md, CUSTOMIZATION.md (recipes), THEMING.md, AGENTS.md, this file
+- ✅ **Native macOS app** (`macos/`, Swift + AppKit, no WebView): the four layouts drawn natively to match the web UI, played with Apple's MIDISynth (bundled GeneralUser GS converted to SF2, or the macOS sounds); opens .mid / .midi / .kar / .rmi, reloads on file change, menus and shortcuts, trackpad pinch / scroll, Now Playing + media keys, Finder Quick Look preview. See macos/README.md
 - ✅ Demo page showing every layout + results grid + time-locked generated / ground-truth pair + compare runs (tracks added / removed / reordered while playing); separate options playground page (demo/playground.html) (live controls for ~50 options, generated code, drag-and-drop files)
 
 ## Change log
@@ -103,6 +104,8 @@ experiment results (model-generated MIDI) takes no UI work. Others should be abl
 | 2026-11-25 | `clear()` (Player / MidiLane): empty every track, keep the lanes; `keyboardShortcuts: "document"` (page-wide shortcuts); fix: `load()` left the views' playheads where the old song was (no `timeupdate` for the rewind to 0) |
 | 2026-11-26 | Enter shortcut: rewind to 0, like Home (not on a focused button / link) |
 | 2026-11-26 | Fix: progressive Ogg dropped a page cut off at the end of a chunk's bytes (pages bigger than the size known so far, e.g. ffmpeg's ~1 s pages at higher bitrates): about 1 s of silence after the first chunk. The chunk now fetches more and retries; the probe takes the page size from a data page cut off at the end of its window |
+| 2026-12-01 | Native macOS app (`macos/`): Swift port of the parser, tempo map and views (MidiCanvasKit), AVAudioSequencer + MIDISynth playback with the mixer on CC7 / CC10, NSDocument viewer app, Quick Look extension, `mcrender` PNG renderer |
+| 2026-12-01 | macOS app: tiled drawing (tiles drawn once and moved on the GPU, chips for sounding notes), playback CPU about halved; fix a render-thread crash with the bundled bank (sf3tosf2.py now gives every loop 8 frames of margin, continuing the loop; the build reconverts when the converter changes); fix a crash when play was pressed while the audio engine was starting |
 | 2026-12-03 | `tracks.clipMode` defaults to `"none"` (notes and waveforms directly on the lane) instead of `"segments"`; pass `clipMode: "segments"` for the old clip boxes |
 | 2026-12-03 | Mouse / pen drag on the piano-roll note grid and the arrangement lanes scrubs the playhead, like the ruler (it seeked once on press and ignored the drag); a plain click only seeks; touch unchanged (drag pans) |
 | 2026-12-06 | `player.removeTrack(id)`: remove a MIDI lane or audio track at runtime without reloading or interrupting playback (ids stay stable and aren't reused; palette colours no longer shift when tracks are added / removed; `tracks` event carries `added` or `removed`) |

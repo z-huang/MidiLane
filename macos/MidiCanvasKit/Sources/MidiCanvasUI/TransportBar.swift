@@ -1,0 +1,373 @@
+import AppKit
+import MidiCanvasCore
+
+/// Built-in transport items (as in the web `TransportItem`), plus `layout` (segmented layout switch).
+public enum TransportItem: Equatable, Sendable {
+    case play, stop, rewind, time, position, tempo, title, status, spacer, follow, fit, zoomComfort, zoomIn, zoomOut,
+         metronome, sidebar, layout
+}
+
+/// Play / stop / time toolbar (`.mc-transport`): 44 px, buttons 30 × 30, drawn by hand like the web CSS.
+public final class TransportBar: NSView {
+    public let player: Player
+    public weak var viewport: Viewport?
+    public var theme: Theme { didSet { needsLayout = true; needsDisplay = true } }
+    public var items: [TransportItem] { didSet { needsLayout = true; needsDisplay = true } }
+    /// Space left free on the left (e.g. window buttons).
+    public var leadingInset: CGFloat = 0 { didSet { needsLayout = true } }
+    public var title: String? { didSet { needsDisplay = true } }
+    /// Draw the panel background (off when hosted on a translucent titlebar).
+    public var drawsBackground = true { didSet { needsDisplay = true } }
+
+    /// Layout switch segments and the selected one (the `layout` item).
+    public var layoutNames: [String] = [] { didSet { needsLayout = true } }
+    /// Shorter labels used when the bar is narrow.
+    public var layoutShortNames: [String] = [] { didSet { needsLayout = true } }
+    private var segLabels: [String] = []
+    public var selectedLayout = 0 { didSet { needsDisplay = true } }
+    public var onLayout: ((Int) -> Void)?
+    /// Backs the `sidebar` item.
+    public var sidebarVisible: (() -> Bool)?
+    public var onSidebar: (() -> Void)?
+    /// Called for zoom / fit when the falling-notes layout handles them itself.
+    public var onZoom: ((Double) -> Void)?
+
+    private struct Slot {
+        var item: TransportItem
+        var rect: CGRect
+        var segment = -1
+    }
+    private var slots: [Slot] = []
+    private var hover: Int?
+    private var pressed: Int?
+    private var lastFollow = FollowMode.anchor
+    private var subs: [Subscription] = []
+    private var timeText = ""
+    private var statusText = ""
+    private var tracking: NSTrackingArea?
+
+    public static let defaultItems: [TransportItem] = [.play, .stop, .time, .position, .title, .status, .metronome, .follow, .fit, .zoomComfort]
+
+    override public var isFlipped: Bool { true }
+
+    public init(player: Player, viewport: Viewport?, theme: Theme, items: [TransportItem] = TransportBar.defaultItems) {
+        self.player = player
+        self.viewport = viewport
+        self.theme = theme
+        self.items = items
+        super.init(frame: CGRect(x: 0, y: 0, width: 600, height: 44))
+        wantsLayer = true
+        layerContentsRedrawPolicy = .onSetNeedsDisplay
+        subs.append(player.onTime.on { [weak self] t in self?.updateTime(t) })
+        subs.append(player.onPlayState.on { [weak self] _ in self?.needsDisplay = true })
+        subs.append(player.onLoad.on { [weak self] in self?.needsLayout = true; self?.needsDisplay = true })
+        subs.append(player.onMetronome.on { [weak self] _ in self?.needsDisplay = true })
+        subs.append(player.onStatus.on { [weak self] s in
+            self?.statusText = s
+            self?.needsLayout = true
+            self?.needsDisplay = true
+        })
+        statusText = player.statusText
+        updateTime(player.currentTime)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override public var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 44) }
+
+    private var font: NSFont { theme.font() }
+    private var digits: NSFont { theme.digitsFont() }
+
+    private func positionText(_ t: Double) -> String? {
+        let pos = player.positionAt(t)
+        return player.hasBars && pos.bar > 0 ? "\(pos.bar).\(pos.beat)" : nil
+    }
+
+    private func tempoText(_ t: Double) -> String? { player.bpmAt(t).map { "\(Int($0.rounded())) BPM" } }
+
+    private var lastTick = Int.min
+
+    /// Called every frame while playing: formats only when the time could read differently (40 Hz) and redraws only
+    /// the time / position / tempo slots when their text changed.
+    private func updateTime(_ t: Double) {
+        let tick = Int((t * 40).rounded(.down))
+        guard tick != lastTick else { return }
+        lastTick = tick
+        let s = formatTime(t) + "|" + (positionText(t) ?? "") + "|" + (tempoText(t) ?? "")
+        guard s != timeText else { return }
+        timeText = s
+        for slot in slots where slot.item == .time || slot.item == .position || slot.item == .tempo { setNeedsDisplay(slot.rect) }
+    }
+
+    // MARK: layout
+
+    private func width(of item: TransportItem) -> CGFloat {
+        let t = player.currentTime
+        switch item {
+        case .time:
+            let longest = formatTime(max(player.duration, 1)).map { $0.isNumber ? "0" : String($0) }.joined()
+            return ceil(Text.width(longest + " / " + formatTime(player.duration), theme.digitsFont(weight: .medium))) + 12
+        case .position: return positionText(t) == nil ? 0 : ceil(Text.width("000.0", digits)) + 12
+        case .tempo: return tempoText(t) == nil ? 0 : ceil(Text.width("000 BPM", digits)) + 12
+        case .title, .spacer: return 0
+        case .status: return statusText.isEmpty ? 0 : min(260, ceil(Text.width(statusText, theme.font(0.9))))
+        case .layout: return 0
+        default: return 30
+        }
+    }
+
+    /// The layer redraws only on `needsDisplay` (`.onSetNeedsDisplay`, so the clock can redraw just its slots): a
+    /// resize must ask for the new layout and a full redraw, or a live window resize keeps showing the old bar.
+    override public func setFrameSize(_ newSize: NSSize) {
+        let changed = newSize != frame.size
+        super.setFrameSize(newSize)
+        if changed {
+            needsLayout = true
+            needsDisplay = true
+        }
+    }
+
+    override public func layout() {
+        super.layout()
+        needsDisplay = true
+        slots = []
+        let h = bounds.height
+        let gap: CGFloat = 6
+        var visible = items.filter { item in
+            switch item {
+            case .follow, .fit, .zoomComfort, .zoomIn, .zoomOut: return viewport != nil || onZoom != nil && item != .follow
+            case .sidebar: return sidebarVisible != nil
+            case .layout: return layoutNames.count > 1
+            default: return true
+            }
+        }
+        // Narrow windows: shorten the layout switch, then drop the least useful items until it fits
+        // (the title keeps at least `minTitle` px when present).
+        let segF = theme.font(1.02)
+        let minTitle: CGFloat = 60
+        var labels = layoutNames
+        func measure(_ vis: [TransportItem], _ labels: [String]) -> (widths: [CGFloat], seg: [CGFloat], need: CGFloat) {
+            let seg = labels.map { ceil(Text.width($0, segF)) + ($0.count <= 2 ? 16 : 24) }
+            var widths = vis.map { width(of: $0) }
+            if let i = vis.firstIndex(of: .layout) { widths[i] = seg.reduce(0, +) + CGFloat(max(0, seg.count - 1)) * 2 + 6 }
+            let fixed = zip(vis, widths).filter { $0.0 != .title && $0.0 != .spacer }.map(\.1).reduce(0, +)
+            let shown = vis.enumerated().filter { widths[$0.offset] > 0 || $0.element == .title || $0.element == .spacer }.count
+            let need = leadingInset + 20 + fixed + CGFloat(max(0, shown - 1)) * gap + (vis.contains(.title) ? minTitle : 0)
+            return (widths, seg, need)
+        }
+        var m = measure(visible, labels)
+        var drops: [TransportItem?] = [.tempo, .status, nil, .position, .zoomComfort, .follow, .metronome, .sidebar, .stop, .title]
+        while m.need > bounds.width, !drops.isEmpty {
+            if let d = drops.removeFirst() {
+                visible.removeAll { $0 == d }
+            } else if !layoutShortNames.isEmpty {
+                labels = layoutShortNames
+            }
+            m = measure(visible, labels)
+        }
+        segLabels = labels
+        let widths = m.widths, segW = m.seg
+        let fixed = zip(visible, widths).filter { $0.0 != .title && $0.0 != .spacer }.map(\.1).reduce(0, +)
+        let flexCount = visible.filter { $0 == .title || $0 == .spacer }.count
+        let shown = visible.enumerated().filter { widths[$0.offset] > 0 || $0.element == .title || $0.element == .spacer }.count
+        let free = bounds.width - leadingInset - 20 - fixed - CGFloat(max(0, shown - 1)) * gap
+        let flex = flexCount > 0 ? max(0, free / CGFloat(flexCount)) : 0
+        var x = leadingInset + 10
+        for (i, item) in visible.enumerated() {
+            var w = widths[i]
+            if item == .title || item == .spacer { w = flex }
+            if w <= 0, item != .title, item != .spacer { continue }
+            if item == .layout {
+                slots.append(Slot(item: .spacer, rect: CGRect(x: x, y: (h - 32) / 2, width: w, height: 32), segment: -2))
+                var sx = x + 3
+                for (k, sw) in segW.enumerated() {
+                    slots.append(Slot(item: .layout, rect: CGRect(x: sx, y: (h - 26) / 2, width: sw, height: 26), segment: k))
+                    sx += sw + 2
+                }
+            } else {
+                let ih: CGFloat = [.time, .position, .tempo, .title, .status, .spacer].contains(item) ? h : 30
+                slots.append(Slot(item: item, rect: CGRect(x: x, y: ((h - ih) / 2).rounded(), width: w, height: ih)))
+            }
+            x += w + gap
+        }
+        updateToolTips()
+    }
+
+    private func updateToolTips() {
+        removeAllToolTips()
+        for s in slots {
+            let tip: String? = switch s.item {
+            case .play: "Play / pause (space)"
+            case .stop: "Stop"
+            case .rewind: "Back to start"
+            case .follow: "Follow playhead"
+            case .fit: "Zoom to fit (0)"
+            case .zoomComfort: "Zoom to a readable scale (1)"
+            case .zoomIn: "Zoom in (⌘ + scroll, pinch)"
+            case .zoomOut: "Zoom out"
+            case .metronome: "Metronome"
+            case .sidebar: "Show / hide track sidebar"
+            default: nil
+            }
+            if let tip { addToolTip(s.rect, owner: tip as NSString, userData: nil) }
+        }
+    }
+
+    // MARK: drawing
+
+    private func isOn(_ item: TransportItem) -> Bool {
+        switch item {
+        case .follow: return viewport.map { $0.follow != .off } ?? false
+        case .metronome: return player.metronomeEnabled
+        case .sidebar: return sidebarVisible?() ?? false
+        default: return false
+        }
+    }
+
+    /// Full or partial redraws since creation (tests).
+    private(set) var draws = 0
+
+    override public func draw(_ dirtyRect: NSRect) {
+        draws += 1
+        guard let ctx = NSGraphicsContext.current?.cgContext else { return }
+        // cacheDisplay passes a dirty rect larger than the bar: never paint outside it
+        if drawsBackground { ctx.fill(dirtyRect.intersection(bounds), theme.panel) }
+        let t = player.currentTime
+        for (i, s) in slots.enumerated() where s.rect.intersects(dirtyRect) {
+            let r = s.rect
+            switch s.item {
+            case .time:
+                let b = theme.digitsFont(weight: .medium)
+                let cur = formatTime(t)
+                Text.draw(cur, x: r.minX + 6, cy: r.midY, font: b, color: theme.text)
+                Text.draw(" / " + formatTime(player.duration), x: r.minX + 6 + Text.width(cur, b), cy: r.midY, font: digits, color: theme.textDim)
+            case .position:
+                if let p = positionText(t) { Text.draw(p, x: r.minX + 6, cy: r.midY, font: digits, color: theme.textDim) }
+            case .tempo:
+                if let p = tempoText(t) { Text.draw(p, x: r.minX + 6, cy: r.midY, font: digits, color: theme.textDim) }
+            case .title:
+                let f = theme.font(weight: .semibold)
+                Text.draw(Text.fit(title ?? player.title, f, r.width - 6), x: r.minX + 6, cy: r.midY, font: f, color: theme.text)
+            case .status:
+                let f = theme.font(0.9)
+                let err = statusText.lowercased().contains("error") || statusText.lowercased().contains("fail")
+                Text.draw(Text.fit(statusText, f, r.width), x: r.minX, cy: r.midY, font: f, color: err ? RGBA(hex: "#ff8a80") : theme.textDim)
+            case .spacer:
+                if s.segment == -2 {
+                    ctx.fillRoundRect(r.minX, r.minY, r.width, r.height, theme.radius + 2, theme.isDark ? theme.background : neutral(0.12))
+                }
+            case .layout:
+                let on = s.segment == selectedLayout
+                if on {
+                    ctx.fillRoundRect(r.minX, r.minY, r.width, r.height, theme.radius, theme.selected)
+                } else if hover == i {
+                    ctx.fillRoundRect(r.minX, r.minY, r.width, r.height, theme.radius, neutral(0.12))
+                }
+                Text.draw(segLabels[s.segment], x: r.midX, cy: r.midY, font: theme.font(1.02), color: on ? theme.text : theme.textDim, align: .center)
+            default:
+                drawButton(ctx, s, i)
+            }
+        }
+    }
+
+    private func drawButton(_ ctx: CGContext, _ s: Slot, _ i: Int) {
+        let r = s.rect
+        let on = isOn(s.item)
+        let hot = hover == i
+        if s.item == .play {
+            ctx.fillRoundRect(r.minX, r.minY, r.width, r.height, theme.radius, neutral(hot ? 0.22 : 0.14))
+        } else if hot {
+            ctx.fillRoundRect(r.minX, r.minY, r.width, r.height, theme.radius, neutral(pressed == i ? 0.24 : 0.16))
+        }
+        let icon: Icon = switch s.item {
+        case .play: player.isPlaying ? .pause : .play
+        case .stop: .stop
+        case .rewind: .rewind
+        case .follow: .follow
+        case .fit: .fit
+        case .zoomComfort: .zoomComfort
+        case .zoomIn: .zoomIn
+        case .zoomOut: .zoomOut
+        case .metronome: .metronome
+        default: .sidebar
+        }
+        let color = on ? theme.accent : theme.text.alpha(hot || s.item == .play ? 1 : 0.85)
+        icon.draw(in: ctx, center: CGPoint(x: r.midX, y: r.midY), color: color)
+    }
+
+    // MARK: interaction
+
+    override public func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let tracking { removeTrackingArea(tracking) }
+        let t = NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)
+        addTrackingArea(t)
+        tracking = t
+    }
+
+    private func slot(at p: CGPoint) -> Int? {
+        slots.firstIndex { s in
+            switch s.item {
+            case .time, .position, .tempo, .title, .status, .spacer: return false
+            default: return s.rect.contains(p)
+            }
+        }
+    }
+
+    override public func mouseMoved(with event: NSEvent) {
+        let i = slot(at: convert(event.locationInWindow, from: nil))
+        if i != hover {
+            hover = i
+            needsDisplay = true
+        }
+    }
+
+    override public func mouseExited(with event: NSEvent) {
+        hover = nil
+        needsDisplay = true
+    }
+
+    override public func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    /// Clicks on empty parts drag the window (it sits in the titlebar).
+    override public var mouseDownCanMoveWindow: Bool { false }
+
+    override public func mouseDown(with e: NSEvent) {
+        guard let i = slot(at: convert(e.locationInWindow, from: nil)) else {
+            window?.performDrag(with: e)
+            return
+        }
+        pressed = i
+        needsDisplay = true
+        activate(slots[i])
+    }
+
+    override public func mouseUp(with event: NSEvent) {
+        pressed = nil
+        needsDisplay = true
+    }
+
+    private func activate(_ s: Slot) {
+        let vp = viewport
+        switch s.item {
+        case .play: player.toggle()
+        case .stop: player.stop()
+        case .rewind: player.seek(0)
+        case .follow:
+            guard let vp else { break }
+            if vp.follow != .off { lastFollow = vp.follow }
+            vp.follow = vp.follow == .off ? lastFollow : .off
+        case .fit: if let onZoom { onZoom(0) } else { vp?.fit(animate: true) }
+        case .zoomComfort: if let onZoom { onZoom(-1) } else { vp?.zoomComfort(player.currentTime, animate: true) }
+        case .zoomIn: if let onZoom { onZoom(1.5) } else { vp?.zoom(1.5, animate: true) }
+        case .zoomOut: if let onZoom { onZoom(1 / 1.5) } else { vp?.zoom(1 / 1.5, animate: true) }
+        case .metronome: player.metronomeEnabled.toggle()
+        case .sidebar: onSidebar?()
+        case .layout:
+            selectedLayout = s.segment
+            onLayout?(s.segment)
+        default: break
+        }
+        needsDisplay = true
+    }
+}

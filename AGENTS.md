@@ -45,6 +45,10 @@ test/                   `npm test` (Vitest): core/ (MIDI, tempo, beat grid, metr
                         ui/ (views, transport, shortcuts; happy-dom), *.test.mjs (the patched SpessaSynth worklet).
                         support/: fake-audio (AudioContext, synth, sequencer, range-request fetch), fake-canvas, midi
                         (SMF builder), worklet (simulated AudioWorkletGlobalScope)
+macos/                  native macOS app (Swift, AppKit; no WebView), a port of the library, not a wrapper: MidiCanvasKit
+                        package (Core: SMF parser, TempoMap, MidiSong, Player on AVAudioSequencer + MIDISynth; UI: the
+                        views drawn with CoreGraphics; mcrender: layout → PNG), App/ (NSDocument viewer), QuickLook/.
+                        project.yml → `xcodegen generate`. When changing the web UI's look, keep macos/ in step
 docs/                   REQUIREMENTS.md (feature/status tracking: update it when adding features), API.md, CUSTOMIZATION.md, THEMING.md,
                         BROWSER-BUGS.md (workarounds for unfixed browser bugs: how to check each one, what to remove once it's fixed)
 ```

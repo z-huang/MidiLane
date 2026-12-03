@@ -1,0 +1,104 @@
+name: MidiCanvas
+options:
+  bundleIdPrefix: com.midicanvas
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    DEAD_CODE_STRIPPING: YES
+packages:
+  MidiCanvasKit:
+    path: MidiCanvasKit
+targets:
+  MidiCanvas:
+    type: application
+    platform: macOS
+    sources:
+      - App/Sources
+      - App/Resources
+    dependencies:
+      - package: MidiCanvasKit
+        product: MidiCanvasUI
+      - target: MidiCanvasQuickLook
+        embed: true
+        codeSign: true
+    preBuildScripts: []
+    postCompileScripts:
+      - name: Bundle sound bank
+        script: "\"$SRCROOT/scripts/bundle-soundbank.sh\""
+        inputFiles:
+          - $(SRCROOT)/../demo/public/soundfonts/GeneralUserGS.sf3
+          - $(SRCROOT)/scripts/sf3tosf2.py
+          - $(SRCROOT)/scripts/bundle-soundbank.sh
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/GeneralUserGS.sf2
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.midicanvas.MidiCanvas
+        PRODUCT_NAME: MidiCanvas
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_HARDENED_RUNTIME: YES
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.music
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: MidiCanvas
+        LSApplicationCategoryType: public.app-category.music
+        NSHumanReadableCopyright: "MidiCanvas"
+        NSPrincipalClass: NSApplication
+        NSSupportsAutomaticTermination: false
+        NSSupportsSuddenTermination: false
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: MIDI File
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.midi-audio, com.midicanvas.kar, com.midicanvas.rmi]
+            NSDocumentClass: $(PRODUCT_MODULE_NAME).MidiDocument
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: com.midicanvas.kar
+            UTTypeDescription: Karaoke MIDI File
+            UTTypeConformsTo: [public.midi-audio]
+            UTTypeTagSpecification:
+              public.filename-extension: [kar]
+          - UTTypeIdentifier: com.midicanvas.rmi
+            UTTypeDescription: RIFF MIDI File
+            UTTypeConformsTo: [public.midi-audio]
+            UTTypeTagSpecification:
+              public.filename-extension: [rmi]
+  MidiCanvasQuickLook:
+    type: app-extension
+    platform: macOS
+    sources:
+      - QuickLook
+    dependencies:
+      - package: MidiCanvasKit
+        product: MidiCanvasUI
+      - sdk: Quartz.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.midicanvas.MidiCanvas.QuickLook
+        PRODUCT_NAME: MidiCanvasQuickLook
+        ENABLE_HARDENED_RUNTIME: YES
+    entitlements:
+      path: QuickLook/QuickLook.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.files.user-selected.read-only: true
+    info:
+      path: QuickLook/Info.plist
+      properties:
+        CFBundleDisplayName: MidiCanvas Preview
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.quicklook.preview
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PreviewViewController
+          NSExtensionAttributes:
+            QLIsDataBasedPreview: false
+            QLSupportsSearchableItems: false
+            QLSupportedContentTypes: [public.midi-audio, com.midicanvas.kar, com.midicanvas.rmi]
