@@ -3,7 +3,7 @@ import MidiCanvasCore
 import MidiCanvasUI
 
 // Renders a MidiCanvas layout to PNG (visual checks without launching the app).
-// usage: mcrender <file.mid> <out.png> [tracks|tracks+pianoroll|pianoroll|falling] [width] [height] [time] [dark|light] [zoom]
+// usage: mcrender <file.mid> <out.png> [tracks|tracks+pianoroll|pianoroll|falling|thumbnail] [width] [height] [time] [dark|light] [zoom]
 
 let args = CommandLine.arguments
 guard args.count >= 3 else {
@@ -24,6 +24,15 @@ NSApp.setActivationPolicy(.prohibited)
 
 do {
     let song = try MidiSong(data: Data(contentsOf: url), name: url.deletingPathExtension().lastPathComponent)
+    if args.count > 3, args[3] == "thumbnail" {
+        // The Finder icon picture (Quick Look thumbnail extension) at width × height points, @2x.
+        let theme: Theme = themeMode == .light ? .light : .dark
+        let size = MidiThumbnail.size(fitting: CGSize(width: width, height: height))
+        guard let image = MidiThumbnail.image(song, size: size, theme: theme) else { exit(1) }
+        try NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])!.write(to: out)
+        print("wrote \(out.path) (thumbnail \(Int(size.width))×\(Int(size.height)) pt)")
+        exit(0)
+    }
     let player = Player()
     let view = MidiCanvasView(player: player, layout: layout)
     view.themeMode = themeMode

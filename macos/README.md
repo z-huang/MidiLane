@@ -61,6 +61,7 @@ theme). The display link runs only while playing.
 | `MidiCanvasKit/Sources/MidiCanvasUI` | `Theme` (web tokens), `Viewport`, grid / ruler, `ArrangementView`, `PianoRollView`, `FallingNotesView`, `TransportBar`, `MidiCanvasView` (layouts + shortcuts) |
 | `App/` | NSDocument viewer app: window with the transport in the titlebar row, menus, Settings, Now Playing |
 | `QuickLook/` | Quick Look preview extension (piano roll + transport, macOS sounds) |
+| `Thumbnail/` | Quick Look thumbnail extension: Finder icons as a small piano roll (`MidiThumbnail`; `mcrender <file> <out.png> thumbnail 256 256`) |
 | `scripts/` | SF3 → SF2 converter, build phase that bundles the sound bank |
 
 ## Mac specifics

@@ -29,6 +29,9 @@ targets:
       - target: MidiCanvasQuickLook
         embed: true
         codeSign: true
+      - target: MidiCanvasThumbnail
+        embed: true
+        codeSign: true
     preBuildScripts: []
     postCompileScripts:
       - name: Bundle sound bank
@@ -102,3 +105,32 @@ targets:
             QLIsDataBasedPreview: false
             QLSupportsSearchableItems: false
             QLSupportedContentTypes: [public.midi-audio, com.midicanvas.kar, com.midicanvas.rmi]
+  MidiCanvasThumbnail:
+    type: app-extension
+    platform: macOS
+    sources:
+      - Thumbnail
+    dependencies:
+      - package: MidiCanvasKit
+        product: MidiCanvasUI
+      - sdk: QuickLookThumbnailing.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.midicanvas.MidiCanvas.Thumbnail
+        PRODUCT_NAME: MidiCanvasThumbnail
+        ENABLE_HARDENED_RUNTIME: YES
+    entitlements:
+      path: Thumbnail/Thumbnail.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.files.user-selected.read-only: true
+    info:
+      path: Thumbnail/Info.plist
+      properties:
+        CFBundleDisplayName: MidiCanvas Thumbnail
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.quicklook.thumbnail
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ThumbnailProvider
+          NSExtensionAttributes:
+            QLSupportedContentTypes: [public.midi-audio, com.midicanvas.kar, com.midicanvas.rmi]
+            QLThumbnailMinimumDimension: 16
