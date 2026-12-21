@@ -363,6 +363,8 @@ kbd { font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 1px 
 .run-opt i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
 
 /* Theme switch: cross-fade of the whole page (demo/shared.ts crossFade) */
+/* ...with every element's own transition off, so all colors change together (the theme icon still turns) */
+.theme-switching *:not(.theme-toggle svg), .theme-switching *::before, .theme-switching *::after { transition: none !important; }
 ::view-transition-group(root),
 ::view-transition-old(root),
 ::view-transition-new(root) { animation-duration: .2s; animation-timing-function: ease; }

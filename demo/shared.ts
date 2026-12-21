@@ -74,16 +74,23 @@ export function setupThemeSwitch(all: MidiLane[], onChange?: (t: DemoTheme) => v
  * View Transitions API. Without it (older browsers) or with reduced motion, both just run.
  */
 function crossFade(update: () => void, after: () => void): void {
-  type ViewTransition = { ready: Promise<void> };
+  type ViewTransition = { ready: Promise<void>; finished: Promise<void> };
   const doc = document as Document & { startViewTransition?: (cb: () => Promise<void>) => ViewTransition };
+  // Elements with their own color transitions (the playground's drop zone, buttons, links) would otherwise ease to the
+  // new colors on their own clock, after the rest of the page: turn transitions off for the switch (style.css).
+  const root = document.documentElement;
+  root.classList.add("theme-switching");
+  const done = () => requestAnimationFrame(() => root.classList.remove("theme-switching"));
   if (!doc.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) {
     update();
-    return after();
+    after();
+    return done();
   }
   // setTheme() redraws the widgets before it returns, so the new snapshot already has the new colors. Don't wait for
   // a frame here: while the transition holds rendering none comes, and the page would freeze on the old look first.
   const vt = doc.startViewTransition(async () => update());
   vt.ready.then(after, after); // after the snapshot (rejected when the transition is skipped: still switch)
+  vt.finished.finally(done);
 }
 
 /**
