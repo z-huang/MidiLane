@@ -799,6 +799,18 @@ describe("runtime theme switch and destroy", () => {
     expect(v.rowElement("midi-0")).toBeDefined(); // rows rebuilt
   });
 
+  test("setTheme redraws every view type before returning, not next frame (View Transition snapshots)", async () => {
+    const p = await loadedPlayer(twoLaneSong(), { bpm: 120 });
+    const vs = [await arrangement(p), await pianoRoll(p), await mount((el) => new FallingNotesView(el, { player: p }))];
+    await frame();
+    for (const v of vs) {
+      const draw = vi.spyOn(v as unknown as { draw: () => void }, "draw");
+      v.setTheme("light");
+      expect(draw, v.constructor.name).toHaveBeenCalled(); // during the call, not on a later frame
+      draw.mockRestore();
+    }
+  });
+
   test("embedded views don't get their own themed root", async () => {
     const p = await loadedPlayer(twoLaneSong(), { bpm: 120 });
     const v = await arrangement(p, { embedded: true });

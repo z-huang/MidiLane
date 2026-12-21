@@ -19,7 +19,6 @@
   color-scheme: light;
 }
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
 body {
   margin: 0;
   background: var(--bg);
@@ -76,7 +75,6 @@ h1 { font-size: 30px; margin: 0; letter-spacing: -0.02em; }
 .toc::-webkit-scrollbar { display: none; }
 .toc a { color: var(--dim); white-space: nowrap; }
 .toc a:hover, .toc a.on { color: var(--fg); }
-.topbar .seg { flex: none; }
 .toc a.toc-out { color: var(--accent); }
 .toc a.toc-brand { color: var(--fg); font-weight: 600; display: inline-flex; align-items: center; gap: 8px; margin-right: 6px; }
 .logo-sm { flex: none; transform: scale(.667); margin: -5px; }
@@ -89,11 +87,18 @@ h1 { font-size: 30px; margin: 0; letter-spacing: -0.02em; }
 .pg-page .wrap { max-width: none; padding-inline: 12px; }
 .pg-section { padding-top: 20px; }
 
+/* dark / light toggle: shows the current theme's icon (sun = light, moon = dark), switches to the other on click */
+.theme-toggle { flex: none; display: inline-grid; place-items: center; width: 34px; min-height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: var(--fg); cursor: pointer; transition: border-color .15s; }
+.theme-toggle:hover { border-color: var(--dim); }
+.theme-toggle svg { grid-area: 1 / 1; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: opacity .2s ease, transform .2s ease; }
+:root[data-theme="light"] .theme-toggle .moon,
+:root:not([data-theme="light"]) .theme-toggle .sun { opacity: 0; transform: rotate(-90deg) scale(.5); }
+
 .seg { display: inline-flex; background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 3px; gap: 2px; }
 .seg button { border: 0; background: transparent; color: var(--dim); padding: 5px 12px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 13.5px; }
 .seg button.on { background: var(--line); color: var(--fg); }
 
-section { padding: 40px 0 8px; scroll-margin-top: 16px; }
+section { padding: 40px 0 8px; scroll-margin-top: -16px; } /* heading 24px from the top (40px padding); in-page links: main.ts */
 .sec-head h2 { font-size: 19px; margin: 0 0 4px; display: flex; align-items: center; gap: 10px; letter-spacing: -0.01em; }
 .sec-head p { color: var(--dim); margin: 0 0 16px; max-width: 64ch; } /* ~70 characters a line: comfortable to read */
 .num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--card); border: 1px solid var(--line); font-size: 13px; color: var(--dim); }
@@ -288,9 +293,9 @@ kbd { font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 1px 
 .side .toc a.on::before { opacity: 1; }
 .side .toc a.toc-out { color: var(--accent); }
 .toc-sep { height: 1px; background: var(--line); margin: 8px 10px; }
-.side-tools { margin-top: auto; display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
-.side-tools .seg { display: flex; }
-.side-tools .seg button { flex: 1; }
+.side-tools { margin-top: auto; display: flex; gap: 8px; align-items: stretch; }
+.side-tools .side-btn { flex: 1; }
+.side-tools .theme-toggle { align-self: stretch; min-height: 0; } /* as tall as the Shortcuts button */
 .side-btn { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); border-radius: 9px; padding: 7px 10px; font: inherit; font-size: 13.5px; cursor: pointer; }
 .side-btn:hover { border-color: var(--dim); }
 .side-btn kbd { font-size: 11px; padding: 0 5px; }
@@ -301,8 +306,23 @@ kbd { font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 1px 
 .sc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px 10px 18px; border-bottom: 1px solid var(--line); }
 .sc-head h2 { font-size: 16px; margin: 0; }
 .sc-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; padding: 16px; overflow: auto; }
-.sc-dlg[open] { animation: sc-in .16s ease-out; }
-@keyframes sc-in { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+
+/* dialogs (Shortcuts, playground Code): animated open and close (setupDialog in shared.ts adds .dlg-closing) */
+.sc-dlg[open], .pg-code-dlg[open] { animation: dlg-in .16s ease-out; }
+.sc-dlg[open]::backdrop, .pg-code-dlg[open]::backdrop { animation: dlg-fade-in .16s ease-out; }
+.sc-dlg.dlg-closing, .pg-code-dlg.dlg-closing { animation: dlg-out .14s ease-in forwards; }
+.sc-dlg.dlg-closing::backdrop, .pg-code-dlg.dlg-closing::backdrop { animation: dlg-fade-out .14s ease-in forwards; }
+@keyframes dlg-in { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+@keyframes dlg-out { to { opacity: 0; transform: translateY(6px) scale(.98); } }
+@keyframes dlg-fade-in { from { opacity: 0; } }
+@keyframes dlg-fade-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .sc-dlg[open], .pg-code-dlg[open], .sc-dlg[open]::backdrop, .pg-code-dlg[open]::backdrop { animation: none; }
+}
+/* close button: an X icon in the dialog's top-right corner */
+.dlg-close { flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--dim); cursor: pointer; transition: background-color .15s, color .15s; }
+.dlg-close:hover { background: var(--line); color: var(--fg); }
+.dlg-close svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 
 /* narrow screens: sidebar becomes a sticky top bar */
 @media (max-width: 900px) {
@@ -321,9 +341,10 @@ kbd { font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 1px 
   .toc-sep { width: 1px; height: auto; margin: 4px 4px; flex: none; }
   .side-tools { margin-top: 0; flex-direction: row; align-items: center; flex: none; }
   .side-btn { padding: 5px 8px; }
-  section { scroll-margin-top: 60px; }
+  section { scroll-margin-top: 49px; } /* heading 24px under the 65px sticky bar (40px padding); links: main.ts */
 }
 @media (max-width: 560px) {
+  section { scroll-margin-top: 94px; } /* the bar wraps to two lines: 110px */
   .side { flex-wrap: wrap; }
   .side .toc { flex-basis: 100%; order: 2; }
   .side-tools { margin-left: auto; }
@@ -332,3 +353,8 @@ kbd { font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 1px 
 /* 11 — compare runs: the run checkboxes, each with its lane colour */
 .run-list { display: flex; gap: 6px 16px; flex-wrap: wrap; flex: 1; }
 .run-opt i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+
+/* Theme switch: cross-fade of the whole page (demo/shared.ts crossFade) */
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: .2s; animation-timing-function: ease; }

@@ -304,6 +304,12 @@ export abstract class BaseView {
     if (!this.opts.embedded) applyThemeVars(this.root, this.theme);
     this.rebuild();
     this.relayout();
+    // Draw the new colors now, not next frame, so they are on the canvases when this returns: a page that snapshots
+    // the switch (a View Transition cross-fade) would otherwise capture the old colors, since it holds frames back.
+    if (this.dirty) {
+      cancelAnimationFrame(this.rafId);
+      this.redraw();
+    }
   }
 
   /** Rebuild DOM (tracks changed). */

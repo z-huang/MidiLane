@@ -125,3 +125,4 @@ experiment results (model-generated MIDI) takes no UI work. Others should be abl
 | 2026-12-18 | Keyboard shortcuts work with an input method on (Chinese, Japanese, …) or a non-Latin layout: `shortcutKey(ev)` falls back to the physical key when `ev.key` is "Process" or not ASCII. Fix: cancelling the bottom roll's animation no longer logs an uncaught AbortError |
 | 2026-12-18 | Theme token `knob` for the volume fader knob (was `keyWhite`): `#9a9a9a` in the dark preset, so it no longer outshines the track names; white in light |
 | 2026-12-21 | `soundFontCache` (default on): the soundfont is kept in Cache Storage across visits (`loadBinary` `cache` option); `DEFAULT_SOUNDFONT_URL` pinned to SpessaSynth 4.4.11 instead of `@master` |
+| 2026-12-22 | `setTheme` redraws the canvases before it returns (was: next frame), so a View Transition snapshot has the new colors. Demo: the theme switch cross-fades (0.2 s) |

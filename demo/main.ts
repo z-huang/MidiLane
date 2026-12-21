@@ -2,7 +2,7 @@ import { createMidiLane, formatTime, linkHighlight, Player, syncTime, type Layou
 import { GEN_BARS, GEN_BPM, GEN_SECONDS, generate } from "./generate";
 import { highlightAll } from "./highlight";
 import { setupCodeBlocks } from "./codeblocks";
-import { setupEngine, setupThemeSwitch } from "./shared";
+import { setupDialog, setupEngine, setupThemeSwitch } from "./shared";
 import { installThrottle, type ThrottledRequest } from "./throttle";
 import { setupRuns } from "./runs";
 
@@ -333,6 +333,52 @@ all.push(setupRuns(document.getElementById("demo-runs")!, document.getElementByI
 const theme = setupThemeSwitch(all);
 if (theme !== "dark") for (const ml of all) ml.setTheme(theme);
 
+// In-page links (sidebar, "Get started"): a quick scroll of fixed length. The browser's own smooth scrolling takes
+// longer the further it goes, which felt slow across this long page.
+{
+  const DURATION = 300;
+  const HEAD_GAP = 24; // px between the top (or the sticky bar) and the section heading
+  const easeOut = (t: number) => 1 - (1 - t) ** 3;
+  let raf = 0;
+  const stop = () => {
+    cancelAnimationFrame(raf);
+    raf = 0;
+  };
+  const scrollToEl = (el: HTMLElement) => {
+    stop();
+    // Line up the section's heading (not its top padding) with the top of the window, or under the sticky bar the
+    // sidebar becomes on narrow screens (its height varies: it wraps on phones). Re-read every frame: widgets loading
+    // above can move the section.
+    const head = el.querySelector<HTMLElement>(":scope > .sec-head") ?? el;
+    const side = document.querySelector<HTMLElement>(".side");
+    const targetY = () => {
+      const max = document.documentElement.scrollHeight - innerHeight;
+      const bar = side && matchMedia("(max-width: 900px)").matches ? side.offsetHeight : 0;
+      return Math.max(0, Math.min(max, head.getBoundingClientRect().top + scrollY - bar - HEAD_GAP));
+    };
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return scrollTo({ top: targetY(), behavior: "instant" });
+    const from = scrollY;
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - t0) / DURATION);
+      scrollTo({ top: from + (targetY() - from) * easeOut(t), behavior: "instant" });
+      raf = t < 1 ? requestAnimationFrame(step) : 0;
+    };
+    raf = requestAnimationFrame(step);
+  };
+  document.addEventListener("click", (e) => {
+    const a = (e.target as Element).closest?.<HTMLAnchorElement>('a[href^="#"]');
+    if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const el = a.hash.length > 1 ? document.getElementById(decodeURIComponent(a.hash.slice(1))) : null;
+    if (!el) return;
+    e.preventDefault();
+    history.pushState(null, "", a.hash);
+    scrollToEl(el);
+  });
+  // the user scrolling by hand takes over
+  for (const ev of ["wheel", "touchstart", "keydown"]) window.addEventListener(ev, () => raf && stop(), { passive: true });
+}
+
 // Highlight the sidebar link for the section being read.
 {
   const links = [...document.querySelectorAll<HTMLAnchorElement>('.toc a[href^="#"]')];
@@ -383,16 +429,15 @@ if (theme !== "dark") for (const ml of all) ml.setTheme(theme);
 // Shortcuts dialog: sidebar button, "Shortcuts" links, or the ? key.
 {
   const dlg = document.getElementById("shortcuts-dlg") as HTMLDialogElement;
-  const open = () => { if (!dlg.open) dlg.showModal(); };
+  const { open, close, toggle } = setupDialog(dlg);
   document.getElementById("shortcuts-btn")!.addEventListener("click", open);
   document.querySelectorAll("[data-open-shortcuts]").forEach((b) => b.addEventListener("click", open));
-  dlg.querySelector("[data-close]")!.addEventListener("click", () => dlg.close());
-  dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); }); // backdrop
+  dlg.querySelector("[data-close]")!.addEventListener("click", close);
   document.addEventListener("keydown", (e) => {
     if (e.key !== "?" || e.metaKey || e.ctrlKey || e.altKey) return;
     if ((e.target as HTMLElement).closest("input,textarea,select,[contenteditable]")) return;
     e.preventDefault();
-    dlg.open ? dlg.close() : open();
+    toggle();
   });
 }
 

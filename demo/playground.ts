@@ -2,6 +2,7 @@
 // live via update APIs; layout / transport changes remount the widget on the same Player (no reload).
 import { createMidiLane, DEFAULT_TRANSPORT_ITEMS, Player, type LayoutName, type MidiLane, type ThemeInput, type Track } from "../src/index";
 import { highlight } from "./highlight";
+import { setupDialog } from "./shared";
 
 type Scope = "root" | "transport" | "tracks" | "pianoRoll" | "waveform" | "falling";
 type Value = string | number | boolean;
@@ -421,11 +422,9 @@ export function createPlayground(opts: {
   codeBtn.className = "pg-reset";
   codeBtn.textContent = "Show code";
   if (dlg) {
-    codeBtn.onclick = () => dlg.showModal();
-    dlg.addEventListener("click", (e) => {
-      if (e.target === dlg) dlg.close(); // backdrop click
-    });
-    dlg.querySelector<HTMLButtonElement>("#pg-code-close")?.addEventListener("click", () => dlg.close());
+    const { open, close } = setupDialog(dlg);
+    codeBtn.onclick = open;
+    dlg.querySelector<HTMLButtonElement>("#pg-code-close")?.addEventListener("click", close);
     const copy = dlg.querySelector<HTMLButtonElement>("#pg-code-copy");
     copy?.addEventListener("click", async () => {
       try {

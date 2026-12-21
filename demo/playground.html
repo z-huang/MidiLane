@@ -18,10 +18,10 @@
           <a href="./playground.html" class="on" aria-current="page">Playground</a>
         </nav>
         <span class="engine-status" id="engine-status">Soundfont loads on first play</span>
-        <div class="seg" id="theme-seg">
-          <button data-theme="dark" class="on">Dark</button>
-          <button data-theme="light">Light</button>
-        </div>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light theme" title="Switch to light theme">
+          <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.98 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.77 9.79z"/></svg>
+        </button>
       </div>
     </div>
 
@@ -65,7 +65,7 @@
         <strong id="pg-code-title">Code</strong>
         <span class="pg-code-acts">
           <button type="button" class="pg-reset" id="pg-code-copy">Copy</button>
-          <button type="button" class="pg-reset" id="pg-code-close" aria-label="Close">✕</button>
+          <button type="button" class="dlg-close" id="pg-code-close" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
         </span>
       </div>
       <pre class="pg-code"><code id="pg-code"></code></pre>
