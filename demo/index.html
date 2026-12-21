@@ -350,25 +350,30 @@ createMidiLane("#player", {
           <h3>Without a bundler (static pages)</h3>
           <p>
             The standalone build has every dependency bundled, so a plain <code>&lt;script type="module"&gt;</code> works
-            without npm and without an import map.
+            without npm, a build step or an import map. Import it straight from a CDN that serves npm packages.
           </p>
         </div>
         <ol class="steps steps-stack">
           <li>
-            <strong>Copy the folder next to your page</strong>
-            <pre><code>npm run build:standalone
-cp -r dist/standalone my-site/midilane</code></pre>
-            <p class="step-note">Copy the whole folder: the audio processor and the MP3 encoder load from next to the main file.</p>
-          </li>
-          <li>
-            <strong>Create a player</strong>
-            <pre><code>&lt;!-- my-site/index.html --&gt;
-&lt;div id="player" style="height: 400px"&gt;&lt;/div&gt;
+            <strong>Import it from the CDN</strong>
+            <pre><code>&lt;div id="player" style="height: 400px"&gt;&lt;/div&gt;
 &lt;script type="module"&gt;
-  import { createMidiLane } from "./midilane/midilane.standalone.js";
+  import { createMidiLane } from "https://cdn.jsdelivr.net/npm/midilane@%MIDILANE_VERSION%/dist/standalone/midilane.standalone.js";
   createMidiLane("#player", { midi: "song.mid", layout: "tracks" });
 &lt;/script&gt;</code></pre>
-            <p class="step-note">Serve it over HTTP (any static host); <code>file://</code> pages cannot load ES modules.</p>
+            <p class="step-note">
+              Pin an exact version as above: the CDN caches it for a year and it never changes under you. The chunks it
+              loads on demand (the audio processor, the MP3 encoder) come from the same folder on the CDN. Serve the page
+              over HTTP (any static host); <code>file://</code> pages cannot load ES modules.
+            </p>
+          </li>
+          <li>
+            <strong>Or host it yourself</strong>
+            <pre><code>npm install midilane
+cp -r node_modules/midilane/dist/standalone my-site/midilane</code></pre>
+            <p class="step-note">
+              Copy the whole folder, then import <code>./midilane/midilane.standalone.js</code> instead of the CDN URL.
+            </p>
           </li>
         </ol>
       </section>

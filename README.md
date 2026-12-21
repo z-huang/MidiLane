@@ -44,16 +44,23 @@ That's the whole setup. Soundfont, transport, zoom, mixer and theme all come wit
 npm install midilane
 ```
 
-**On a plain HTML page:** the package includes `dist/standalone/`, with every dependency bundled. Copy that folder
-(from `node_modules/midilane/dist/standalone`) next to your page and import from it. The call is the same:
+**On a plain HTML page:** the package includes `dist/standalone/`, with every dependency bundled. Import it from a CDN
+that serves npm packages (jsDelivr, unpkg); no install, no build step. The call is the same:
 
 ```html
 <div id="app" style="height: 400px"></div>
 <script type="module">
-  import { createMidiLane } from "./midilane/midilane.standalone.js";
+  import { createMidiLane } from "https://cdn.jsdelivr.net/npm/midilane@0.2.0/dist/standalone/midilane.standalone.js";
   createMidiLane("#app", { midi: "song.mid" });
 </script>
 ```
+
+Pin an exact version as above: the CDN caches it for a year and it never changes under you (`midilane@0.2` follows
+patch releases, cached for a week). The few chunks it loads on demand (the synthesizer, the MP3 encoder) come from the
+same folder on the CDN.
+
+To host it yourself instead, copy that folder (from `node_modules/midilane/dist/standalone`) next to your page and
+import `./midilane/midilane.standalone.js`.
 
 **Try it locally:** run `npm run dev` and open http://localhost:5173 for every layout, or `/playground.html` to drop in
 your own files and change options live.
