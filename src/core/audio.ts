@@ -11,41 +11,73 @@ export interface LoadProgress {
 export interface LoadBinaryOptions {
   /** Called while a URL downloads (not for in-memory sources). */
   onProgress?: (progress: LoadProgress) => void;
+  /**
+   * Name of a Cache Storage cache (`caches.open(name)`) to keep URL downloads in across visits: a hit is read from
+   * there without touching the network, a miss is fetched and stored. Ignored for in-memory sources and where Cache
+   * Storage is unavailable (insecure `http:` pages, some embedded webviews); cache errors (quota…) fall back to
+   * fetching. Default: none (plain `fetch`, HTTP cache only).
+   */
+  cache?: string;
 }
 
 /** Load a {@link BinarySource} into an ArrayBuffer. */
 export async function loadBinary(src: BinarySource, options: LoadBinaryOptions = {}): Promise<ArrayBuffer> {
   if (typeof src === "string" || src instanceof URL) {
+    const url = String(src);
+    const cache = options.cache ? await openCache(options.cache) : null;
+    const hit = cache ? await cache.match(url).catch(() => undefined) : undefined;
+    if (hit) return readBody(hit, options.onProgress);
     const res = await fetch(src);
-    if (!res.ok) throw new Error(`[midilane] Failed to fetch ${src}: ${res.status} ${res.statusText}`);
-    const onProgress = options.onProgress;
-    if (!onProgress || !res.body) return res.arrayBuffer();
-    const header = Number(res.headers.get("content-length"));
-    // Content-Length is the encoded size; with compression it doesn't match the body, so don't trust it.
-    const total = header > 0 && !res.headers.get("content-encoding") ? header : null;
-    const reader = res.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let loaded = 0;
-    onProgress({ loaded, total });
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      chunks.push(value);
-      loaded += value.byteLength;
-      onProgress({ loaded, total });
+    if (!res.ok) throw new Error(`[midilane] Failed to fetch ${url}: ${res.status} ${res.statusText}`);
+    const bytes = await readBody(res, options.onProgress);
+    if (cache) {
+      const headers: Record<string, string> = { "content-length": String(bytes.byteLength) };
+      const type = res.headers.get("content-type");
+      if (type) headers["content-type"] = type;
+      // Store a copy (the caller may transfer `bytes`); a failed put (quota…) only costs the next visit a download.
+      await cache.put(url, new Response(bytes.slice(0), { headers })).catch(() => {});
     }
-    const out = new Uint8Array(loaded);
-    let offset = 0;
-    for (const c of chunks) {
-      out.set(c, offset);
-      offset += c.byteLength;
-    }
-    return out.buffer;
+    return bytes;
   }
   if (src instanceof ArrayBuffer) return src;
   if (ArrayBuffer.isView(src)) return src.buffer.slice(src.byteOffset, src.byteOffset + src.byteLength) as ArrayBuffer;
   if (src instanceof Blob) return src.arrayBuffer();
   throw new Error("[midilane] Unsupported binary source");
+}
+
+/** Open a Cache Storage cache, or null where there is none (insecure context, no `caches`) or it can't be opened. */
+async function openCache(name: string): Promise<Cache | null> {
+  try {
+    return typeof caches === "undefined" ? null : await caches.open(name);
+  } catch {
+    return null; // SecurityError (opaque origin, storage blocked…)
+  }
+}
+
+/** Read a response body, reporting progress while it streams. */
+async function readBody(res: Response, onProgress?: (progress: LoadProgress) => void): Promise<ArrayBuffer> {
+  if (!onProgress || !res.body) return res.arrayBuffer();
+  const header = Number(res.headers.get("content-length"));
+  // Content-Length is the encoded size; with compression it doesn't match the body, so don't trust it.
+  const total = header > 0 && !res.headers.get("content-encoding") ? header : null;
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let loaded = 0;
+  onProgress({ loaded, total });
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    loaded += value.byteLength;
+    onProgress({ loaded, total });
+  }
+  const out = new Uint8Array(loaded);
+  let offset = 0;
+  for (const c of chunks) {
+    out.set(c, offset);
+    offset += c.byteLength;
+  }
+  return out.buffer;
 }
 
 /** Best-effort display name for a source (file name / URL basename). */

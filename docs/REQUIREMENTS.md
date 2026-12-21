@@ -31,6 +31,7 @@ experiment results (model-generated MIDI) takes no UI work. Others should be abl
 ### Playback
 - ✅ Realtime MIDI → audio with SpessaSynth (SF2/SF3/DLS), default GM soundfont, custom soundfont
 - ✅ Soundfont download progress: engine `soundfont` event / `soundFontProgress`, shown as a percentage in the transport `"status"` item
+- ✅ Soundfont kept in Cache Storage across visits (`soundFontCache`, default on); default soundfont URL pinned to a release
 - ✅ Audio tracks played in sync with the synth (offset, gain, pan)
 - ✅ Play / pause / stop / seek / loop / playback rate
 - ✅ One shared engine for many widgets on a page; starting one pauses the others
@@ -123,3 +124,4 @@ experiment results (model-generated MIDI) takes no UI work. Others should be abl
 | 2026-12-18 | Scrolling the timeline by hand during playback turns following the playhead off (it pulled the view straight back); `Viewport.stopFollowing()`, `"follow"` event, the follow button updates. Turned back on mid-scroll (F during trackpad momentum, or a touch fling), the rest of that scroll is ignored instead of turning it off again (`Viewport.scrollByHand`) |
 | 2026-12-18 | Keyboard shortcuts work with an input method on (Chinese, Japanese, …) or a non-Latin layout: `shortcutKey(ev)` falls back to the physical key when `ev.key` is "Process" or not ASCII. Fix: cancelling the bottom roll's animation no longer logs an uncaught AbortError |
 | 2026-12-18 | Theme token `knob` for the volume fader knob (was `keyWhite`): `#9a9a9a` in the dark preset, so it no longer outshines the track names; white in light |
+| 2026-12-21 | `soundFontCache` (default on): the soundfont is kept in Cache Storage across visits (`loadBinary` `cache` option); `DEFAULT_SOUNDFONT_URL` pinned to SpessaSynth 4.4.11 instead of `@master` |

@@ -1,6 +1,6 @@
 // AudioEngine: context / output setup, ownership, statechange forwarding, synth channels, MIDI loading, the clock.
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { AudioEngine, type EngineClient } from "../../src/core/engine";
+import { AudioEngine, DEFAULT_SOUNDFONT_CACHE, DEFAULT_SOUNDFONT_URL, type EngineClient } from "../../src/core/engine";
 import { advance, createTestEngine, FakeAudioContext, installAudioGlobals, type FakeGainNode } from "../support/fake-audio";
 
 let restore: () => void;
@@ -209,5 +209,40 @@ describe("shared engine / destroy", () => {
     expect(ctx.state).toBe("running");
     expect(engine.synth).toBeNull();
     expect(engine.status).toBe("idle");
+  });
+});
+
+describe("soundFontCache", () => {
+  /** Stub fetch and Cache Storage; return the cache names opened and the fetch mock. */
+  const stub = () => {
+    const opened: string[] = [];
+    vi.stubGlobal("caches", {
+      open: async (name: string) => {
+        opened.push(name);
+        return { match: async () => undefined, put: async () => {} };
+      },
+    });
+    const fetch = vi.fn(async () => new Response(new Uint8Array([1, 2])));
+    vi.stubGlobal("fetch", fetch);
+    return { opened, fetch };
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  test("default: the soundfont goes through the midilane-soundfont cache", async () => {
+    const { opened, fetch } = stub();
+    await new AudioEngine().prefetchSoundFont();
+    expect(opened).toEqual([DEFAULT_SOUNDFONT_CACHE]);
+    expect(String((fetch.mock.calls[0] as unknown[])[0])).toBe(DEFAULT_SOUNDFONT_URL);
+  });
+
+  test("a string names the cache; false turns caching off", async () => {
+    const { opened } = stub();
+    await new AudioEngine({ soundFont: "https://x.test/a.sf2", soundFontCache: "mine" }).prefetchSoundFont();
+    await new AudioEngine({ soundFont: "https://x.test/a.sf2", soundFontCache: false }).prefetchSoundFont();
+    expect(opened).toEqual(["mine"]);
+  });
+
+  test("the default soundfont URL is pinned to a release (not a branch), so cached copies never go stale", () => {
+    expect(DEFAULT_SOUNDFONT_URL).toMatch(/@\d+\.\d+\.\d+\//);
   });
 });

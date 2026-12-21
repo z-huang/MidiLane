@@ -524,6 +524,7 @@ One AudioContext + SpessaSynth `WorkletSynthesizer` + soundfont + `Sequencer`. I
 ```ts
 AudioEngine.configureShared({
   soundFont: "/sf/MyBank.sf2",  // URL or bytes. Default: GeneralUser GS from jsDelivr
+  soundFontCache: true,          // default: keep a URL soundfont in Cache Storage across visits
   workletUrl: "/spessasynth_processor.min.js", // default: bundled (patched, vendor/README.md), lazy blob URL
   masterGain: 0.8,
   preload: true,                 // start downloading the soundfont immediately
@@ -532,6 +533,8 @@ AudioEngine.configureShared({
   repairClock: true,             // default: re-attach the output device when the context renders below real time
 });
 ```
+
+`soundFontCache` (default true): a soundfont loaded from a URL is kept in Cache Storage (`caches`), so later visits load it without the network. This holds whatever `Cache-Control` the server sends and even after the browser's HTTP cache has evicted the file, which it does readily with a file of several MB. `true` uses the cache `DEFAULT_SOUNDFONT_CACHE` (`"midilane-soundfont"`), a string names another cache, and `false` downloads every time (HTTP cache only). Entries are keyed by URL and never revalidated, so a soundfont whose content changes needs a new URL (put a version in the file name). Cache Storage exists only in secure contexts: on an `http:` page, or where storage is blocked, the option does nothing. To clear the cache: `caches.delete("midilane-soundfont")`. The default soundfont URL is pinned to a SpessaSynth release tag, so its content never changes.
 
 `repairClock` (default true): works around [Chromium bug 575891839](https://issues.chromium.org/issues/575891839). After the page is frozen and resumed (background tab freezing, Edge / Dia sleeping tabs) or restored from the back-forward cache, Chromium renders a context that has an AudioWorklet (the synth) at half speed. Playback then crackles and runs at 0.5x, even across pause and play, until the page is reloaded; `suspend()` / `resume()` doesn't help. Detaching and re-attaching the output device (`setSinkId({ type: "none" })`, then the previous sink) recreates the sink and restores normal speed. Chromium may leave the context suspended after that, so a running context is resumed, without the player seeing it as a pause. The engine does this on the page's `resume` event and on `pageshow` from the back-forward cache. As a safety net for other triggers, it also compares `currentTime` with the wall clock every second and repairs after 2 s below 80% speed, at most 3 times until the clock is healthy again, logging a warning each time. Browsers without `AudioContext.setSinkId` (Safari, Firefox, which don't have the bug) are left alone. The bug's status, and how to check whether it's fixed: [BROWSER-BUGS.md](BROWSER-BUGS.md).
 
@@ -550,7 +553,7 @@ AudioEngine.configureShared({
 | `soundFontProgress` | `{ loaded, total, done } \| null`: latest soundfont download progress (bytes; `total` is `null` without a Content-Length); plus a `soundfont` event. Also fires during `preload`, before `init()`. The transport `"status"` item shows it as "Loading soundfont… 42%". |
 | `destroy()` | |
 
-`DEFAULT_SOUNDFONT_URL` is exported.
+`DEFAULT_SOUNDFONT_URL` and `DEFAULT_SOUNDFONT_CACHE` are exported. `loadBinary(src, { cache: "name" })` caches other downloads the same way.
 
 ---
 
@@ -971,4 +974,4 @@ interface TrackColor { base: string; light: string }  // base = clip header/stri
 
 ## Utilities
 
-`parseMidi(bytes, opts)`, `loadBinary(src, { onProgress? })`, `decodeAudio(bytes)`, `Peaks` (`new Peaks(buffer)` or `new Peaks({ sampleRate })` + `append(channels)`), `AudioStream`, `noteName(pitch, middleCOctave)`, `isBlackKey`, `GM_PROGRAM_NAMES`, `GM_DRUM_NAMES`, `resolveTheme`, `applyThemeVars`, `mix`, `alpha`, `toTrackColor`, `computeGrid`, `drawGrid`, `drawRuler`, `HiDPICanvas`, `roundRect`, `formatTime`, `LevelMeter` (`new LevelMeter({ player, trackId?, orientation?, stereo?, scale? })`: the meter widget for your own headers; append `.el`, it updates itself while playing and stops once `.el` leaves the document), `injectStyles`, `STYLESHEET`, `Emitter`.
+`parseMidi(bytes, opts)`, `loadBinary(src, { onProgress?, cache? })`, `decodeAudio(bytes)`, `Peaks` (`new Peaks(buffer)` or `new Peaks({ sampleRate })` + `append(channels)`), `AudioStream`, `noteName(pitch, middleCOctave)`, `isBlackKey`, `GM_PROGRAM_NAMES`, `GM_DRUM_NAMES`, `resolveTheme`, `applyThemeVars`, `mix`, `alpha`, `toTrackColor`, `computeGrid`, `drawGrid`, `drawRuler`, `HiDPICanvas`, `roundRect`, `formatTime`, `LevelMeter` (`new LevelMeter({ player, trackId?, orientation?, stereo?, scale? })`: the meter widget for your own headers; append `.el`, it updates itself while playing and stops once `.el` leaves the document), `injectStyles`, `STYLESHEET`, `Emitter`.

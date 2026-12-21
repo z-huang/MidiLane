@@ -263,3 +263,77 @@ describe("Peaks", () => {
     expect(p.range(2.98, 2.99, 1).max[0]).toBeCloseTo(0.5, 6);
   });
 });
+
+/** Minimal Cache Storage: one Map per cache name, plus a log of `open()` names. */
+function fakeCaches(options: { putFails?: boolean } = {}) {
+  const stores = new Map<string, Map<string, Response>>();
+  const opened: string[] = [];
+  const storage = {
+    async open(name: string) {
+      opened.push(name);
+      let store = stores.get(name);
+      if (!store) stores.set(name, (store = new Map()));
+      const s = store;
+      return {
+        async match(url: string) {
+          return s.get(url)?.clone();
+        },
+        async put(url: string, res: Response) {
+          if (options.putFails) throw new DOMException("full", "QuotaExceededError");
+          s.set(url, res);
+        },
+      };
+    },
+  };
+  vi.stubGlobal("caches", storage);
+  return { stores, opened };
+}
+
+describe("loadBinary cache (Cache Storage, for soundfonts)", () => {
+  test("a miss is fetched and stored; the next load is read from the cache without fetching", async () => {
+    const { stores } = fakeCaches();
+    const fetch = vi.fn(async () => new Response(bytes(1, 2, 3), { headers: { "content-type": "audio/x-sf2" } }));
+    vi.stubGlobal("fetch", fetch);
+    const first = await loadBinary("https://x.test/gm.sf3", { cache: "sf" });
+    expect([...new Uint8Array(first)]).toEqual([1, 2, 3]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(stores.get("sf")?.get("https://x.test/gm.sf3")?.headers.get("content-type")).toBe("audio/x-sf2");
+
+    // the stored copy is independent of the returned buffer (which the engine may transfer / detach)
+    new Uint8Array(first).fill(0);
+    const progress: { loaded: number; total: number | null }[] = [];
+    const second = await loadBinary("https://x.test/gm.sf3", { cache: "sf", onProgress: (p) => progress.push({ ...p }) });
+    expect([...new Uint8Array(second)]).toEqual([1, 2, 3]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(progress.at(-1)).toEqual({ loaded: 3, total: 3 });
+  });
+
+  test("without the option, nothing is cached", async () => {
+    const { opened } = fakeCaches();
+    const fetch = vi.fn(async () => new Response(bytes(1)));
+    vi.stubGlobal("fetch", fetch);
+    await loadBinary("https://x.test/a.sf2");
+    await loadBinary("https://x.test/a.sf2");
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(opened).toEqual([]);
+  });
+
+  test("HTTP errors are not cached", async () => {
+    const { stores } = fakeCaches();
+    vi.stubGlobal("fetch", async () => new Response("no", { status: 500 }));
+    await expect(loadBinary("https://x.test/a.sf2", { cache: "sf" })).rejects.toThrow(/500/);
+    expect(stores.get("sf")?.size).toBe(0);
+  });
+
+  test("no Cache Storage (insecure http: page), open() refused or put() failing: falls back to fetching", async () => {
+    const fetch = vi.fn(async () => new Response(bytes(7)));
+    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("caches", undefined);
+    expect([...new Uint8Array(await loadBinary("https://x.test/a.sf2", { cache: "sf" }))]).toEqual([7]);
+    vi.stubGlobal("caches", { open: async () => Promise.reject(new DOMException("no", "SecurityError")) });
+    expect([...new Uint8Array(await loadBinary("https://x.test/a.sf2", { cache: "sf" }))]).toEqual([7]);
+    fakeCaches({ putFails: true });
+    expect([...new Uint8Array(await loadBinary("https://x.test/a.sf2", { cache: "sf" }))]).toEqual([7]);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+});

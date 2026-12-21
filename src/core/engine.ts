@@ -3,14 +3,28 @@ import { Emitter } from "./emitter";
 import { loadBinary, type BinarySource, type LoadProgress } from "./audio";
 import { LevelTap } from "./meter";
 
-/** Default General MIDI soundfont (GeneralUser GS by S. Christian Collins, via the SpessaSynth repo). */
+/**
+ * Default General MIDI soundfont (GeneralUser GS by S. Christian Collins, via the SpessaSynth repo). Pinned to a
+ * release tag, so the URL's content never changes (jsDelivr serves it `immutable`) and caches stay valid.
+ */
 export const DEFAULT_SOUNDFONT_URL =
-  "https://cdn.jsdelivr.net/gh/spessasus/SpessaSynth@master/soundfonts/GeneralUserGS.sf3";
+  "https://cdn.jsdelivr.net/gh/spessasus/SpessaSynth@4.4.11/soundfonts/GeneralUserGS.sf3";
+
+/** Cache Storage cache the soundfont is kept in by default ({@link EngineOptions.soundFontCache}). */
+export const DEFAULT_SOUNDFONT_CACHE = "midilane-soundfont";
 
 /** Options for {@link AudioEngine}. */
 export interface EngineOptions {
   /** SF2 / SF3 / DLS soundfont. URL or bytes. Default {@link DEFAULT_SOUNDFONT_URL}. */
   soundFont?: BinarySource;
+  /**
+   * Keep a soundfont downloaded from a URL in Cache Storage, so later visits load it without the network, whatever
+   * the server's cache headers and even after the browser's HTTP cache has evicted it. `true` uses the cache
+   * {@link DEFAULT_SOUNDFONT_CACHE}, a string names another one, `false` downloads every time (HTTP cache only).
+   * Entries are keyed by URL and never revalidated: give a soundfont whose content changes a new URL (e.g. a
+   * version in the name). Does nothing where Cache Storage is unavailable (insecure `http:` pages). Default true.
+   */
+  soundFontCache?: boolean | string;
   /**
    * URL of `spessasynth_processor.min.js` (from `spessasynth_lib/dist`, same version as the npm `spessasynth_lib`).
    * If omitted, a bundled copy is loaded lazily as a blob URL (zero config, +800 kB chunk). The bundled copy carries
@@ -43,6 +57,12 @@ export interface EngineOptions {
    * until the clock is healthy again). Nothing happens in browsers without `AudioContext.setSinkId`. Default true.
    */
   repairClock?: boolean;
+}
+
+/** Cache Storage name for {@link EngineOptions.soundFontCache}, or undefined for no cache. */
+function soundFontCacheName(option: boolean | string | undefined): string | undefined {
+  if (option === false || option === "") return undefined;
+  return typeof option === "string" ? option : DEFAULT_SOUNDFONT_CACHE;
 }
 
 /** Clock watchdog ({@link EngineOptions.repairClock}): check interval, slow threshold, checks before repairing, tries. */
@@ -173,6 +193,7 @@ export class AudioEngine extends Emitter<EngineEvents> {
     try {
       return await loadBinary(this.options.soundFont ?? DEFAULT_SOUNDFONT_URL, {
         onProgress: (p) => report({ ...(last = p), done: false }),
+        cache: soundFontCacheName(this.options.soundFontCache),
       });
     } catch (error) {
       this.soundFontBytes = null; // allow a retry
