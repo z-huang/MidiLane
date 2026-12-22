@@ -494,7 +494,12 @@ final class Synthesizer {
 
     private func octaveTuning(_ b: [Int], _ offset: Int) {
         guard b[3] == 8 || b[3] == 9, b.count >= (b[3] == 8 ? 19 : 31) else { return }
-        let cents = (0..<12).map { i in b[3] == 8 ? Double(b[7 + i] - 64) : (Double((b[7 + i * 2] << 7 | b[8 + i * 2]) - 8192) / 81.92).rounded(.down) }
+        // (in steps: Xcode 26 gives up on type-checking it as one expression)
+        let cents = (0..<12).map { (i: Int) -> Double in
+            if b[3] == 8 { return Double(b[7 + i] - 64) }
+            let value: Int = b[7 + i * 2] << 7 | b[8 + i * 2]
+            return (Double(value - 8192) / 81.92).rounded(.down)
+        }
         for ch in 0..<16 {
             let on = ch >= 14 ? b[4] >> (ch - 14) & 1 : ch >= 7 ? b[5] >> (ch - 7) & 1 : b[6] >> ch & 1
             if on == 1, channels.indices.contains(ch + offset) { channels[ch + offset].octaveTuning = cents }
@@ -625,7 +630,10 @@ final class Synthesizer {
             if a3 == 0x7E || a3 == 0x7F { reset(.xg); return }
             if system == .gm { return }
             switch a3 {
-            case 0x00: masterTune = Double(((data & 15) << 12 | (at(7) & 15) << 8 | (at(8) & 15) << 4 | at(9) & 15) - 1024) / 10
+            case 0x00: // four nibbles
+                let nibbles: [Int] = [data, at(7), at(8), at(9)]
+                let value: Int = nibbles.reduce(0) { $0 << 4 | $1 & 15 }
+                masterTune = Double(value - 1024) / 10
             case 0x04: masterVolume = Double(data) / 127
             case 0x05: masterVolume = Double(127 - data) / 127
             case 0x06: masterShift = Double(data - 64)
