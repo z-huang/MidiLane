@@ -1,4 +1,4 @@
-import { AudioEngine, Player, createMidiLane, mix, shortcutKey, type ClipMode, type MidiLane, type ThemeInput } from "midilane";
+import { AudioEngine, Player, createMidiLane, mix, type ClipMode, type MidiLane, type ThemeInput } from "midilane";
 
 interface VsCodeApi {
   postMessage(msg: unknown): void;
@@ -11,9 +11,6 @@ const vscode = acquireVsCodeApi();
 interface Config { theme: "auto" | "dark" | "light"; clipMode: ClipMode; soundFont: string }
 /** Per-editor state kept across webview reloads. */
 interface State { rollHeight?: number }
-
-const SVG = (body: string) =>
-  `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
 
 const app = document.getElementById("app")!;
 const msg = document.getElementById("msg")!;
@@ -82,57 +79,6 @@ async function loadFile() {
   else fit();
 }
 
-/** Fitted to the whole song (as opposed to zoomed in). */
-const isFull = () => !!ml && Number.isFinite(ml.viewport.revealEnd);
-
-/** Full ⇄ comfortable zoom (button at the top right and the Z key). */
-function toggleZoom() {
-  if (!ml) return;
-  if (isFull()) ml.viewport.zoomComfort(player?.currentTime ?? 0, true);
-  else ml.viewport.fit(true, true);
-}
-
-/** Comfortable / full zoom as an icon group. */
-const ZOOMS: { full: boolean; label: string; icon: string }[] = [
-  // magnifier with a plus: zoomed in around the playhead
-  { full: false, label: "Zoom in at the playhead (Z)", icon: SVG('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/>') },
-  // corner brackets: the whole song fits
-  { full: true, label: "Whole song (Z)", icon: SVG('<path d="M3 9V5a2 2 0 0 1 2-2h4M21 9V5a2 2 0 0 0-2-2h-4M3 15v4a2 2 0 0 0 2 2h4M21 15v4a2 2 0 0 1-2 2h-4"/>') },
-];
-const zoomBtn = document.createElement("div");
-zoomBtn.className = "ml-seg";
-zoomBtn.setAttribute("role", "group");
-zoomBtn.setAttribute("aria-label", "Zoom");
-const zoomBtns = ZOOMS.map(({ full, label, icon }) => {
-  const b = document.createElement("button");
-  b.innerHTML = icon;
-  b.style.cssText = "display:inline-flex;align-items:center;padding:4px 8px";
-  b.title = label;
-  b.setAttribute("aria-label", label);
-  b.addEventListener("click", () => { if (isFull() !== full) toggleZoom(); });
-  zoomBtn.append(b);
-  return { b, full };
-});
-function syncZoomBtn() {
-  const full = isFull();
-  for (const { b, full: f } of zoomBtns) {
-    b.classList.toggle("ml-on", f === full);
-    b.setAttribute("aria-pressed", String(f === full));
-  }
-}
-let unsubZoom: (() => void) | null = null;
-
-document.addEventListener("keydown", (e) => {
-  // shortcutKey: still "z" with a Chinese IME on or a non-Latin layout
-  const k = shortcutKey(e);
-  if (k !== "z" && k !== "Z") return;
-  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-  const t = e.target as HTMLElement | null;
-  if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-  e.preventDefault();
-  toggleZoom();
-});
-
 /**
  * Create the widget around the player: track rows on top; clicking a track opens its piano roll below
  * (GarageBand style; E or the close button hides it), resizable by dragging its top edge.
@@ -162,7 +108,7 @@ function build() {
     pianoRoll: { velocityOpacity: true, height: state.rollHeight ?? 280 },
     transport: {
       position: "top",
-      items: ["play", "stop", "time", "position", "tempo", "spacer", "status", "metronome", "follow", zoomBtn],
+      items: ["play", "stop", "time", "position", "tempo", "spacer", "status", "metronome", "follow", "zoomToggle"], // whole song ⇄ zoomed in around the playhead (also the Z key)
     },
   });
   // Fill the webview: the track rows take the room left, the piano roll sits at the bottom.
@@ -170,9 +116,6 @@ function build() {
   Object.assign(ml.root.style, { display: "flex", flexDirection: "column", minHeight: "100vh", boxShadow: "none" });
   const rollSection = ml.pianoRoll?.root.parentElement;
   if (rollSection) rollSection.style.marginTop = "auto";
-  unsubZoom?.();
-  unsubZoom = ml.viewport.on("change", syncZoomBtn);
-  syncZoomBtn();
   ml.root.focus({ preventScroll: true }); // keyboard shortcuts work right away
   requestAnimationFrame(fit);
 }
