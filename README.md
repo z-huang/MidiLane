@@ -15,14 +15,6 @@ notes. Add your audio stems and they play in sync, with waveforms. It was made f
 
 ![Five MIDI tracks and two audio tracks with waveforms, each with mute, solo, volume and pan](docs/images/tracks.png)
 
-```ts
-import { createMidiLane } from "midilane";
-
-createMidiLane("#app", { midi: "song.mid" });
-```
-
-That's the whole setup. Soundfont, transport, zoom, mixer and theme all come with good defaults.
-
 ## What you get
 
 - 🎹 **Hear it right away.** MIDI is synthesized live in the browser ([SpessaSynth](https://github.com/spessasus/spessasynth_lib), SF2/SF3/DLS). A General MIDI soundfont loads by default, or you can bring your own.
@@ -38,10 +30,16 @@ That's the whole setup. Soundfont, transport, zoom, mixer and theme all come wit
 
 ## Use it
 
-**In a project with a bundler** (Vite, webpack, …): install it, then use the code above as is.
+**In a project with a bundler** (Vite, webpack, …):
 
 ```bash
 npm install midilane
+```
+
+```ts
+import { createMidiLane } from "midilane";
+
+createMidiLane("#app", { midi: "song.mid" });
 ```
 
 **On a plain HTML page:** the package includes `dist/standalone/`, with every dependency bundled. Import it from a CDN
