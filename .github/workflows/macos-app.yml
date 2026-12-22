@@ -24,7 +24,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-26
+    # Intel: the arm64 runners were out of capacity (jobs gave up after 15 min in the queue). The app is universal anyway.
+    runs-on: macos-26-intel
     timeout-minutes: 45
     outputs:
       version: ${{ steps.version.outputs.version }}
