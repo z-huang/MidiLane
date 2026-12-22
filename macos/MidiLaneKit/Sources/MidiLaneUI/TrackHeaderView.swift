@@ -68,6 +68,8 @@ final class TrackHeaderView: NSView {
     private var hover: Part?
     /// The fader / pan being dragged, and whether it is held at 0 dB / the center.
     private var dragging: (part: Part, held: Bool)? { didSet { needsDisplay = true } }
+    /// Width of the last drawn picture (tests).
+    private(set) var drawnWidth: CGFloat = 0
     private var tracking: NSTrackingArea?
     private let fader = FaderView()
     private var subs: [Subscription] = []
@@ -202,8 +204,16 @@ final class TrackHeaderView: NSView {
         }
     }
 
+    /// The layer keeps its old picture on a resize (`.onSetNeedsDisplay`): draw it again.
+    override func setFrameSize(_ newSize: NSSize) {
+        let changed = newSize != frame.size
+        super.setFrameSize(newSize)
+        if changed { needsDisplay = true }
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
+        drawnWidth = bounds.width
         let w = bounds.width, h = bounds.height
         ctx.fill(bounds, selected ? theme.selected : theme.panel)
         ctx.fill(CGRect(x: w - 1, y: 0, width: 1, height: h), theme.border)

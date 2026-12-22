@@ -70,6 +70,13 @@ final class LegendView: NSView {
         }
     }
 
+    /// The layer keeps its old picture on a resize (`.onSetNeedsDisplay`): draw it again.
+    override func setFrameSize(_ newSize: NSSize) {
+        let changed = newSize != frame.size
+        super.setFrameSize(newSize)
+        if changed { needsDisplay = true }
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         ctx.fill(bounds, theme.panel)
