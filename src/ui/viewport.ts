@@ -222,6 +222,20 @@ export class Viewport extends Emitter<{ change: void; follow: void }> {
   }
 
 
+  /** True while the whole timeline fits (after {@link fit}, or zoomed out all the way); false once zoomed in. */
+  get isFitted(): boolean {
+    return this.fitted;
+  }
+
+  /**
+   * Whole song ⇄ readable zoom: {@link zoomComfort} around `time` when fitted, else {@link fit} (the Z shortcut).
+   * `animate`: glide there over {@link zoomAnimationMs}.
+   */
+  toggleZoom(time?: number, animate = false): void {
+    if (this.fitted) this.zoomComfort(time, animate);
+    else this.fit(true, animate);
+  }
+
   /** Zoom so the whole timeline fits. `animate`: glide there over {@link zoomAnimationMs}. */
   fit(emit = true, animate = false): void {
     if (animate && emit) return this.animateTo(0, this.minPxPerSecond, true);

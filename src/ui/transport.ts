@@ -22,6 +22,7 @@ export type TransportItem =
   | "zoomOut"
   | "fit"
   | "zoomComfort"
+  | "zoomToggle"
   | "metronome"
   | "download"
   | "sidebar"
@@ -52,8 +53,9 @@ export interface TransportOptions {
   viewport?: Viewport;
   /**
    * Items in order. Strings are built-ins; elements are inserted as-is.
-   * Default: `["play", "stop", "time", "position", "title", "status", "follow", "fit", "zoomComfort"]`.
-   * `"zoomComfort"` zooms to a readable scale around the playhead ({@link Viewport.zoomComfort}), handy for long songs.
+   * Default: `["play", "stop", "time", "position", "title", "status", "follow", "zoomToggle"]`.
+   * `"zoomToggle"` is one button for whole song ⇄ readable zoom around the playhead ({@link Viewport.toggleZoom}, the Z
+   * key); its icon shows what a press does. `"fit"` and `"zoomComfort"` are the two halves as separate buttons.
    */
   items?: (TransportItem | HTMLElement)[];
   /** Extra class. */
@@ -93,7 +95,7 @@ interface MenuItem {
 }
 
 /** Default transport layout. */
-export const DEFAULT_TRANSPORT_ITEMS: TransportItem[] = ["play", "stop", "time", "position", "title", "status", "follow", "fit", "zoomComfort"];
+export const DEFAULT_TRANSPORT_ITEMS: TransportItem[] = ["play", "stop", "time", "position", "title", "status", "follow", "zoomToggle"];
 
 /** Play/stop/time toolbar. Can be placed anywhere (`.el`). */
 export class TransportBar {
@@ -106,6 +108,9 @@ export class TransportBar {
   private playBtn?: HTMLButtonElement;
   private statusEl?: HTMLElement;
   private followBtn?: HTMLButtonElement;
+  private zoomToggleBtn?: HTMLButtonElement;
+  /** Whether {@link zoomToggleBtn} currently shows the fitted state (its icon is only swapped when this changes). */
+  private zoomShownFitted?: boolean;
   private loopBtn?: HTMLButtonElement;
   private metroBtn?: HTMLButtonElement;
   private downloadBtn?: HTMLButtonElement;
@@ -178,7 +183,12 @@ export class TransportBar {
           if (vp) this.el.append(btn(icons.fit, "Zoom to fit (0)", () => vp.fit(true, true)));
           break;
         case "zoomComfort":
-          if (vp) this.el.append(btn(icons.zoomComfort, "Zoom to a readable scale (1)", () => vp.zoomComfort(p.currentTime, true)));
+          if (vp) this.el.append(btn(icons.zoomComfort, "Zoom to 1:1 around the playhead (1)", () => vp.zoomComfort(p.currentTime, true)));
+          break;
+        case "zoomToggle":
+          if (!vp) break;
+          this.zoomToggleBtn = btn(icons.zoomIn, "", () => vp.toggleZoom(p.currentTime, true));
+          this.el.append(this.zoomToggleBtn);
           break;
         case "sidebar": {
           const sb = opts.sidebar;
@@ -214,7 +224,9 @@ export class TransportBar {
     this.subs.push(
       p.on("timeupdate", ({ time }) => this.updateTime(time)),
       p.on("play", () => this.refresh()),
-      ...(this.opts.viewport ? [this.opts.viewport.on("follow", () => this.refresh())] : []),
+      ...(this.opts.viewport
+        ? [this.opts.viewport.on("follow", () => this.refresh()), this.opts.viewport.on("change", () => this.updateZoomToggle())]
+        : []),
       p.on("pause", () => this.refresh()),
       p.on("load", () => this.refresh()),
       p.on("grid", () => this.refresh()),
@@ -496,6 +508,23 @@ export class TransportBar {
   }
 
   /** Re-sync button states. */
+  /**
+   * The `"zoomToggle"` button shows what a press does: zoom in around the playhead while the whole song fits, back to
+   * the whole song once zoomed in.
+   */
+  private updateZoomToggle(): void {
+    const b = this.zoomToggleBtn;
+    const vp = this.opts.viewport;
+    if (!b || !vp) return;
+    const fitted = vp.isFitted;
+    if (fitted === this.zoomShownFitted) return;
+    this.zoomShownFitted = fitted;
+    const label = fitted ? "Zoom in around the playhead (Z)" : "Show the whole song (Z)";
+    b.innerHTML = fitted ? icons.zoomIn : icons.zoomOut;
+    b.title = label;
+    b.setAttribute("aria-label", label);
+  }
+
   refresh(): void {
     const p = this.opts.player;
     if (this.playBtn) this.playBtn.innerHTML = p.playing ? icons.pause : icons.play;
@@ -504,6 +533,7 @@ export class TransportBar {
       this.titleEl.textContent = t;
       this.titleEl.title = t;
     }
+    this.updateZoomToggle();
     this.followBtn?.classList.toggle("ml-on", this.opts.viewport?.follow !== "off");
     this.followBtn?.setAttribute("aria-pressed", String(this.opts.viewport?.follow !== "off"));
     this.loopBtn?.classList.toggle("ml-on", p.loop);

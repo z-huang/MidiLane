@@ -27,22 +27,22 @@ import type { BaseViewOptions, TrackColorMap } from "./view";
 export type LayoutName = "tracks" | "pianoroll" | "tracks+pianoroll" | "falling";
 
 /** Transport items that do nothing in the "falling" layout (no horizontal zoom / scroll, no track sidebar). */
-const VIEWPORT_ITEMS: readonly TransportItem[] = ["follow", "zoomIn", "zoomOut", "fit", "zoomComfort", "sidebar"];
+const VIEWPORT_ITEMS: readonly TransportItem[] = ["follow", "zoomIn", "zoomOut", "fit", "zoomComfort", "zoomToggle", "sidebar"];
 
 /** The layout's default transport items, or the given ones minus those that do nothing in the layout. */
 function transportItemsFor(layout: LayoutName, items?: (TransportItem | HTMLElement)[]): (TransportItem | HTMLElement)[] | undefined {
   if (layout === "falling") {
     return (items ?? ["play", "stop", "time", "position", "title", "status"]).filter((i) => typeof i !== "string" || !VIEWPORT_ITEMS.includes(i));
   }
-  return items ?? (layout === "pianoroll" ? undefined : ["play", "stop", "time", "spacer", "fit", "zoomComfort"]);
+  return items ?? (layout === "pianoroll" ? undefined : ["play", "stop", "time", "spacer", "zoomToggle"]);
 }
 
 /** Object form of {@link MidiLaneOptions.transport}. */
 export interface TransportConfig {
   /**
-   * Items in order. Default: `["play", "stop", "time", "spacer", "fit", "zoomComfort"]` (tracks layouts), `DEFAULT_TRANSPORT_ITEMS` ("pianoroll")
+   * Items in order. Default: `["play", "stop", "time", "spacer", "zoomToggle"]` (tracks layouts), `DEFAULT_TRANSPORT_ITEMS` ("pianoroll")
    * or `["play", "stop", "time", "position", "title", "status"]` ("falling").
-   * "falling" leaves out `"follow"`, `"zoomIn"`, `"zoomOut"`, `"fit"`, `"zoomComfort"` and `"sidebar"` even when listed (no horizontal
+   * "falling" leaves out `"follow"`, `"zoomIn"`, `"zoomOut"`, `"fit"`, `"zoomComfort"`, `"zoomToggle"` and `"sidebar"` even when listed (no horizontal
    * zoom or track sidebar there). `"sidebar"` is in no default: add it to get a button that shows / hides the sidebar.
    */
   items?: (TransportItem | HTMLElement)[];
@@ -736,6 +736,13 @@ export class MidiLane {
         case "-": this.falling ? this.falling.zoom(1 / 1.5) : this.viewport.zoom(1 / 1.5, undefined, true); break;
         case "0": if (!this.falling) this.viewport.fit(true, true); break;
         case "1": if (!this.falling) this.viewport.zoomComfort(p.currentTime, true); break;
+        case "z": case "Z":
+          // whole song ⇄ readable zoom around the playhead
+          if (this.falling || ev.altKey) break;
+          ev.preventDefault();
+          if (ev.repeat) break; // holding Z doesn't flip back and forth
+          this.viewport.toggleZoom(p.currentTime, true);
+          break;
         case "f": case "F":
           if (this.falling || ev.altKey) break;
           ev.preventDefault();

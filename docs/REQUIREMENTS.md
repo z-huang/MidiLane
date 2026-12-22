@@ -126,3 +126,5 @@ experiment results (model-generated MIDI) takes no UI work. Others should be abl
 | 2026-12-18 | Theme token `knob` for the volume fader knob (was `keyWhite`): `#9a9a9a` in the dark preset, so it no longer outshines the track names; white in light |
 | 2026-12-21 | `soundFontCache` (default on): the soundfont is kept in Cache Storage across visits (`loadBinary` `cache` option); `DEFAULT_SOUNDFONT_URL` pinned to SpessaSynth 4.4.11 instead of `@master` |
 | 2026-12-22 | `setTheme` redraws the canvases before it returns (was: next frame), so a View Transition snapshot has the new colors. Demo: the theme switch cross-fades (0.2 s) |
+| 2026-12-22 | Z shortcut (whole song ⇄ readable zoom around the playhead; `Viewport.toggleZoom`, `isFitted`), moved from the VS Code extension into the widget; `.ml-playing` root class; mouse clicks on buttons keep the focus on the widget (Enter still rewinds); clearer `zoomComfort` icon |
+| 2026-12-22 | `"zoomToggle"` transport item (whole song ⇄ readable zoom, magnifier plus / minus icon shows what a press does) replaces `"fit"` + `"zoomComfort"` in the default transport items; `fit` icon `|↔|`, `zoomComfort` icon "1:1" |

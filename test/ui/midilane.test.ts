@@ -77,7 +77,7 @@ describe("layouts", () => {
     expect(ml.pianoRoll).toBeNull();
     expect(ml.falling).toBeNull();
     expect(ml.root.querySelector(".ml-corner .ml-transport")).toBe(ml.transport!.el);
-    expect(buttons(ml)).toEqual(["Play / pause (space)", "Stop", "Zoom to fit (0)", "Zoom to a readable scale (1)"]);
+    expect(buttons(ml)).toEqual(["Play / pause (space)", "Stop", "Zoom in around the playhead (Z)"]);
     expect(ml.root.querySelector(".ml-arr .ml-row")).not.toBeNull();
   });
 
@@ -85,7 +85,7 @@ describe("layouts", () => {
     const ml = await widget({ layout: "pianoroll" });
     expect(ml.arrangement).toBeNull();
     expect(ml.pianoRoll).not.toBeNull();
-    expect(buttons(ml)).toEqual(["Play / pause (space)", "Stop", "Follow playhead (F)", "Zoom to fit (0)", "Zoom to a readable scale (1)"]);
+    expect(buttons(ml)).toEqual(["Play / pause (space)", "Stop", "Follow playhead (F)", "Zoom in around the playhead (Z)"]);
     expect(ml.transport!.el.parentElement!.classList.contains("ml-section")).toBe(true);
     expect(ml.sidebarVisible).toBe(false);
     expect(ml.root.querySelector<HTMLElement>(".ml-pr-body")!.style.height).toBe("380px");
@@ -346,6 +346,22 @@ describe("keyboard shortcuts", () => {
     ml.player.seek(2);
     key(document.activeElement!, { key: "Enter" });
     expect(ml.player.currentTime).toBe(0);
+  });
+
+  // Z used to be the VS Code extension's own shortcut; now every widget has it.
+  test("Z toggles whole song ⇄ readable zoom around the playhead", async () => {
+    const ml = await widget({ minDuration: 60 });
+    const vp = ml.viewport;
+    expect(vp.isFitted).toBe(true);
+    ml.player.seek(30);
+    expect(key(ml.root, { key: "z" }).defaultPrevented).toBe(true);
+    await vi.waitFor(() => expect(vp.pxPerSecond).toBe(80));
+    expect(vp.isFitted).toBe(false);
+    expect(vp.scrollTime).toBeLessThan(30);
+    expect(vp.endTime).toBeGreaterThan(30); // the playhead is in view
+    key(ml.root, { key: "Z" });
+    await vi.waitFor(() => expect(vp.isFitted).toBe(true));
+    expect(vp.scrollTime).toBe(0);
   });
 
   test("+ / = / − zoom by 1.5, 0 fits, 1 zooms to a readable scale (387cac2)", async () => {

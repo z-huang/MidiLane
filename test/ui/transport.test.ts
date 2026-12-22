@@ -32,15 +32,14 @@ const button = (b: TransportBar, title: RegExp) => [...b.el.querySelectorAll("bu
 const emit = (p: Player, ev: string, payload: unknown) => (p as unknown as { emit: (e: string, x: unknown) => void }).emit(ev, payload);
 
 describe("items", () => {
-  test("default items: play, stop, time, position, title, status, follow, fit, zoomComfort", () => {
-    expect(DEFAULT_TRANSPORT_ITEMS).toEqual(["play", "stop", "time", "position", "title", "status", "follow", "fit", "zoomComfort"]);
+  test("default items: play, stop, time, position, title, status, follow, zoomToggle", () => {
+    expect(DEFAULT_TRANSPORT_ITEMS).toEqual(["play", "stop", "time", "position", "title", "status", "follow", "zoomToggle"]);
     const b = bar({ viewport: fittedViewport() });
     expect([...b.el.querySelectorAll<HTMLButtonElement>("button:not(.ml-more)")].map((x) => x.title)).toEqual([
       "Play / pause (space)",
       "Stop",
       "Follow playhead (F)",
-      "Zoom to fit (0)",
-      "Zoom to a readable scale (1)",
+      "Zoom in around the playhead (Z)",
     ]);
     expect(b.el.querySelectorAll(".ml-time")).toHaveLength(2);
     expect(b.el.querySelector(".ml-title")!.textContent).toBe("Song");
@@ -94,7 +93,7 @@ describe("overflow menu", () => {
   test("everything fits: no ⋯ button", () => {
     const b = bar({ viewport: fittedViewport(), items: ["play", "stop", "fit", "zoomComfort"] });
     sized(b, 400);
-    expect(visibleTitles(b)).toEqual(["Play / pause (space)", "Stop", "Zoom to fit (0)", "Zoom to a readable scale (1)"]);
+    expect(visibleTitles(b)).toEqual(["Play / pause (space)", "Stop", "Zoom to fit (0)", "Zoom to 1:1 around the playhead (1)"]);
     expect(b.overflowed).toEqual([]);
   });
 
@@ -102,7 +101,7 @@ describe("overflow menu", () => {
     const b = bar({ viewport: fittedViewport(), items: ["play", "stop", "follow", "fit", "zoomComfort"] });
     sized(b, 160); // 4 slots: play, stop, follow, ⋯
     expect(visibleTitles(b)).toEqual(["Play / pause (space)", "Stop", "Follow playhead (F)", "More"]);
-    expect(b.overflowed.map((x) => x.title)).toEqual(["Zoom to fit (0)", "Zoom to a readable scale (1)"]);
+    expect(b.overflowed.map((x) => x.title)).toEqual(["Zoom to fit (0)", "Zoom to 1:1 around the playhead (1)"]);
     sized(b, 80); // play and stop are never collapsed
     expect(visibleTitles(b)).toEqual(["Play / pause (space)", "Stop", "More"]);
     sized(b, 400);
@@ -161,9 +160,31 @@ describe("buttons call the player / viewport", () => {
     expect(vp.pxPerSecond).toBeCloseTo(10, 9);
     expect(vp.scrollTime).toBe(0);
     player.seek(3);
-    button(b, /readable/).click();
+    button(b, /around the playhead/).click();
     expect(vp.pxPerSecond).toBe(80);
     expect(vp.timeToX(3)).toBeCloseTo(30, 6); // the playhead stays where it was on screen
+  });
+
+  // One button instead of "fit" + "zoomComfort" (two icons new users couldn't tell apart): it shows what a press does.
+  test("zoomToggle: whole song ⇄ readable zoom around the playhead; label and icon show what a press does", () => {
+    const vp = fittedViewport();
+    const b = bar({ viewport: vp, items: ["zoomToggle"] });
+    const btn = b.el.querySelector<HTMLButtonElement>("button:not(.ml-more)")!;
+    expect(btn.title).toBe("Zoom in around the playhead (Z)");
+    const fittedIcon = btn.innerHTML;
+    player.seek(3);
+    btn.click();
+    expect(vp.pxPerSecond).toBe(80);
+    expect(vp.timeToX(3)).toBeCloseTo(30, 6);
+    expect(btn.title).toBe("Show the whole song (Z)");
+    expect(btn.getAttribute("aria-label")).toBe("Show the whole song (Z)");
+    expect(btn.innerHTML).not.toBe(fittedIcon);
+    btn.click();
+    expect(vp.isFitted).toBe(true);
+    expect(vp.scrollTime).toBe(0);
+    expect(btn.title).toBe("Zoom in around the playhead (Z)");
+    vp.zoom(2); // zoomed some other way (wheel, keys): the button offers the whole song
+    expect(btn.title).toBe("Show the whole song (Z)");
   });
 
   test("follow toggles off and back to the previous mode", () => {

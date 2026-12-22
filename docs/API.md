@@ -68,7 +68,7 @@ Layout and behaviour:
 | `colorPicker` | `boolean \| "popover" \| "native"` | `true` | Click a header color strip / legend dot to pick a color. `true`/`"popover"`: in-page picker opened at the click position; `"native"`: browser `<input type="color">`. |
 | `wheelZoom` | `"modifier" \| "always" \| "off"` | `"modifier"` | Wheel behaviour. In `falling` the zoom is the fall speed and the plain wheel scrubs time. |
 | `touchGestures` | `boolean` | `true` | Touch screens: one-finger horizontal drag pans the timeline (with momentum), two-finger pinch zooms, a tap seeks (and selects / shows a note tooltip), dragging the ruler scrubs. Vertical swipes still scroll the page (the piano roll scrolls its pitch rows first when they overflow). Piano keys audition on tap (a swipe over them scrolls the page). `falling`: one finger scrolls the page, two fingers drag to scrub and pinch to change the fall speed (`falling.oneFingerScrub` for one-finger scrubbing). `false` = touches behave like a mouse. |
-| `keyboardShortcuts` | `boolean \| "document"` | `true` | Space, Home / Enter (rewind to 0; Enter not on a focused button or link, which it clicks), ←/→ (±2 s), + / − / 0 (zoom; 0 = fit), 1 (readable zoom around the playhead, `comfortPxPerSecond`), F (follow the playhead on / off, like the `"follow"` button), M / S (mute / solo the selected track; alt+S = exclusive solo), E (show / hide the bottom roll with `detailOpen: "onSelect"`; Esc hides it), while the widget has focus. The selected track is the arrangement's selected row, or the piano roll's focused track (click it in the sidebar); in the `"tracks"` layout rows are only selectable with `tracks.selectable: true` or `tracks.onTrackSelect`. In `falling`, + / − change the fall speed, 0, F and M / S do nothing. `"document"`: the same keys anywhere on the page (for a page built around one player; with several, each reacts). Not while typing (text fields, selects, contenteditable) or with ctrl / ⌘; on a focused slider or other form control only Space (the control keeps its arrows); Space on a focused button plays / pauses instead of clicking it. Keys are matched by `shortcutKey(ev)`: the typed character when it is ASCII (so AZERTY / Dvorak keep their letters), else the physical key, so the shortcuts also work with an input method on (Chinese, Japanese, …) or a non-Latin layout. |
+| `keyboardShortcuts` | `boolean \| "document"` | `true` | Space, Home / Enter (rewind to 0; Enter not on a focused button or link, which it clicks), ←/→ (±2 s), + / − / 0 (zoom; 0 = fit), 1 (readable zoom around the playhead, `comfortPxPerSecond`), Z (whole song ⇄ readable zoom around the playhead, `viewport.toggleZoom`), F (follow the playhead on / off, like the `"follow"` button), M / S (mute / solo the selected track; alt+S = exclusive solo), E (show / hide the bottom roll with `detailOpen: "onSelect"`; Esc hides it), while the widget has focus. The selected track is the arrangement's selected row, or the piano roll's focused track (click it in the sidebar); in the `"tracks"` layout rows are only selectable with `tracks.selectable: true` or `tracks.onTrackSelect`. In `falling`, + / − change the fall speed, 0, Z, F and M / S do nothing. `"document"`: the same keys anywhere on the page (for a page built around one player; with several, each reacts). Not while typing (text fields, selects, contenteditable) or with ctrl / ⌘; on a focused slider or other form control only Space (the control keeps its arrows); Space on a focused button plays / pauses instead of clicking it. Keys are matched by `shortcutKey(ev)`: the typed character when it is ASCII (so AZERTY / Dvorak keep their letters), else the physical key, so the shortcuts also work with an input method on (Chinese, Japanese, …) or a non-Latin layout. |
 | `buttonTooltips` | `boolean` | `false` | Styled tooltips on hover over the widget's buttons (transport, track headers, the roll's close button, buttons you put in the transport), shown sooner than the browser's own `title` tooltip. The text is the button's `title`; a trailing "(…)" is shown as a key cap: `"Play / pause (space)"`. Not on touch. `bindButtonTips(root) → unbind` does the same for any element. |
 | `loop` | `boolean` | `false` | Loop playback. |
 | `mediaSession` | `boolean \| { title?, artist?, album?, artwork? }` | `true` | OS media controls (iOS lock screen / Dynamic Island / Control Center, Android notification, media keys) of the created player (ignored with `player`): shows the song title (else `document.title`) with `document.title` as the second line and the page's `apple-touch-icon` (else a non-SVG favicon) as artwork, instead of the page's domain; their play / pause / seek buttons drive the player. An object overrides the fields; `false` = off. Change later with `ml.player.setMediaSession(…)`. |
@@ -98,7 +98,7 @@ Layout and behaviour:
 
 | field | type | default | description |
 |---|---|---|---|
-| `items` | `(TransportItem \| HTMLElement)[]` | `["play","stop","time","spacer","fit","zoomComfort"]` (tracks layouts), `DEFAULT_TRANSPORT_ITEMS` ("pianoroll"), `["play","stop","time","position","title","status"]` ("falling") | Items in order; see [TransportBar](#transportbar). In `falling`, `"follow"`, `"zoomIn"`, `"zoomOut"`, `"fit"`, `"zoomComfort"` and `"sidebar"` are left out even when listed (no horizontal viewport / track sidebar there). `"sidebar"` is in no default list. |
+| `items` | `(TransportItem \| HTMLElement)[]` | `["play","stop","time","spacer","zoomToggle"]` (tracks layouts), `DEFAULT_TRANSPORT_ITEMS` ("pianoroll"), `["play","stop","time","position","title","status"]` ("falling") | Items in order; see [TransportBar](#transportbar). In `falling`, `"follow"`, `"zoomIn"`, `"zoomOut"`, `"fit"`, `"zoomComfort"`, `"zoomToggle"` and `"sidebar"` are left out even when listed (no horizontal viewport / track sidebar there). `"sidebar"` is in no default list. |
 | `position` | `"corner" \| "top"` | `"corner"` | `"corner"` only exists in `tracks` / `tracks+pianoroll`. `corner`: the cell above the track headers, left of the ruler. `top`: its own full-width row above the views (room for `"position"`, `"tempo"`, …). `corner` falls back to `top` when that cell is hidden (`showRuler: false`, `headerWidth: 0`) and in the "pianoroll" / "falling" layouts. |
 | `tempoSource` | `"auto" \| "midi" \| "beats"` | `beatSource` | Where the `"tempo"` item reads the BPM. By default it follows the player's `beatSource`. Change later with `ml.transport.tempoSource = …` (`undefined` = follow `beatSource` again). |
 | `title` | `string` | player title | Text of the `"title"` item. |
@@ -143,12 +143,12 @@ Options that don't apply to the current layout are ignored silently (no error, n
 
 1. **Audio tracks** (`audio`) play in every layout, but only `tracks` / `tracks+pianoroll` draw them (as waveform rows).
    The piano-roll and falling views show MIDI tracks only. Mute an audio track through `ml.player.setMuted(id, …)`.
-2. `"follow"`, `"zoomIn"`, `"zoomOut"`, `"fit"`, `"zoomComfort"` act on the horizontal viewport, which `falling` doesn't use, so the
+2. `"follow"`, `"zoomIn"`, `"zoomOut"`, `"fit"`, `"zoomComfort"`, `"zoomToggle"` act on the horizontal viewport, which `falling` doesn't use, so the
    widget leaves them out even when you list them. Use `falling.lookahead` / `ml.falling.zoom(f)` for the fall speed.
 3. `falling` draws the grid as horizontal lines that fall with the notes. It has no ruler row: `showRuler: false`
    only hides the bar numbers on those lines, and the shared `rulerHeight` doesn't apply.
 4. In `falling`: the plain wheel scrubs time; ⌘/ctrl + wheel (`"modifier"`) or the plain wheel (`"always"`) changes the
-   fall speed; `"off"` disables both. Shortcuts: + / − change the fall speed, `0` (fit), `1` (readable zoom) and M / S do nothing.
+   fall speed; `"off"` disables both. Shortcuts: + / − change the fall speed, `0` (fit), `1` (readable zoom), `Z` and M / S do nothing.
 5. In `tracks` / `tracks+pianoroll`, `tracks.corner` is shown only while the transport is not in the corner
    (`transport.position: "top"`, `transport: false`, …).
 6. In `tracks+pianoroll` the widget drives the bottom roll from the track selection, so it **overwrites**
@@ -760,14 +760,19 @@ const tb = new TransportBar({ player, viewport?, items?, title?, tempoSource?, c
 someEl.append(tb.el);
 ```
 
-`items` (in order): `"play" | "stop" | "rewind" | "time" | "position" | "tempo" | "title" | "status" | "spacer" | "loop" | "metronome" | "follow" | "zoomIn" | "zoomOut" | "fit" | "zoomComfort" | "download" | "sidebar" | "meter"` or any `HTMLElement`.
+`items` (in order): `"play" | "stop" | "rewind" | "time" | "position" | "tempo" | "title" | "status" | "spacer" | "loop" | "metronome" | "follow" | "zoomIn" | "zoomOut" | "fit" | "zoomComfort" | "zoomToggle" | "download" | "sidebar" | "meter"` or any `HTMLElement`.
 
 `"sidebar"` shows / hides the track sidebar. It needs `sidebar: { visible: () => boolean; toggle: () => void }` in the transport options (left out otherwise); `MidiLane` sets that up, so there you only list the item: `transport: { items: ["sidebar", "play", "stop", "time", "spacer", "fit"] }`.
+`"zoomToggle"` is one button for whole song ⇄ readable zoom around the playhead (`viewport.toggleZoom`, the Z key).
+Its icon and tooltip show what a press does: a magnifier with a plus ("Zoom in around the playhead") while the whole
+song fits, a magnifier with a minus ("Show the whole song") once zoomed in (also after zooming with the wheel or keys). `"fit"` and
+`"zoomComfort"` are the two halves as separate buttons.
+
 `"zoomComfort"` zooms to `viewport.comfortPxPerSecond` (default 80 px/s) around the playhead: the playhead keeps its
 x when on screen, otherwise it lands at `followAnchor`. Handy when a long song is fitted and the notes are too small.
 When the whole timeline is already wider than that scale, it fits instead. Already at that scale, it does nothing.
 
-Default: `DEFAULT_TRANSPORT_ITEMS = ["play","stop","time","position","title","status","follow","fit","zoomComfort"]`.
+Default: `DEFAULT_TRANSPORT_ITEMS = ["play","stop","time","position","title","status","follow","zoomToggle"]`.
 
 **Overflow.** When the bar is too narrow for its items (e.g. the arrangement corner), buttons move into a "⋯" menu,
 rightmost first; play and stop always stay. The menu runs them (toggles show a check; a collapsed `"download"` lists
@@ -842,7 +847,8 @@ Time window shared by views.
 | `timeToX(t)`, `xToTime(x)` | Mapping in content pixels. |
 | `setExtent(view, end, "fit" \| "grow", animateMs?)`, `revealEnd` | Views report how far their content reaches (e.g. bar-snapped clip boxes); the timeline length is the largest. `revealEnd` = right edge of the revealed timeline while fitted (Infinity when zoomed), used to keep growing content on screen while the zoom eases. |
 | `setDuration(d, keepZoom = false, animateMs = 0)` | Set the length. Re-fits unless `keepZoom` is `true` and the view is zoomed in, or `"always"`; `animateMs` eases the re-fit. |
-| `zoom(factor, anchorTime?, animate?)`, `fit(emit?, animate?)`, `zoomComfort(time?, animate?)`, `setView(scrollTime, pxPerSecond?, animate?)`, `showRange(t0, t1)`, `scrollBy(px)` | Control. `animate = true` glides over `zoomAnimationMs` (a step during a running animation starts from its target, so quick presses add up); `animating` is true meanwhile. |
+| `isFitted: boolean` | True while the whole timeline fits; false once zoomed in. |
+| `zoom(factor, anchorTime?, animate?)`, `fit(emit?, animate?)`, `zoomComfort(time?, animate?)`, `toggleZoom(time?, animate?)` (fitted → `zoomComfort`, else `fit`; the Z key), `setView(scrollTime, pxPerSecond?, animate?)`, `showRange(t0, t1)`, `scrollBy(px)` | Control. `animate = true` glides over `zoomAnimationMs` (a step during a running animation starts from its target, so quick presses add up); `animating` is true meanwhile. |
 | `follow`, `followAnchor`, `followCatchUp`, `comfortPxPerSecond`, `zoomAnimationMs` | Follow / zoom settings (mutable). `follow`: `"anchor" \| "page" \| "center" \| "off"`. |
 | `toggleFollow()` | Following off, or back on in the mode it had (what the `"follow"` button and the F key do). |
 | `stopFollowing()` | Following off (`toggleFollow()` restores the mode). Views call it when the timeline is scrolled by hand (wheel / trackpad, touch pan, fling, pinch) during playback, since following would pull the view straight back. Both emit `"follow"` (the transport's follow button listens). |
