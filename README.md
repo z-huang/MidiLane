@@ -50,7 +50,7 @@ that serves npm packages (jsDelivr, unpkg); no install, no build step. The call 
 ```html
 <div id="app" style="height: 400px"></div>
 <script type="module">
-  import { createMidiLane } from "https://cdn.jsdelivr.net/npm/midilane@0.2.0/dist/standalone/midilane.standalone.js";
+  import { createMidiLane } from "https://cdn.jsdelivr.net/npm/midilane@0.3.0/dist/standalone/midilane.standalone.js";
   createMidiLane("#app", { midi: "song.mid" });
 </script>
 ```
