@@ -286,7 +286,7 @@ export function createPlayground(opts: {
     }
     const pr = ml!.pianoRoll!;
     const prNow = pr.root.querySelector<HTMLElement>(".ml-pr-body")?.offsetHeight ?? 0;
-    const chrome = opts.host.offsetHeight - body.offsetHeight - prNow; // transport, rulers, detail bar
+    const chrome = opts.host.offsetHeight - body.offsetHeight - prNow; // transport, rulers
     const stickTop = parseFloat(getComputedStyle(opts.host.closest(".pg-main") ?? opts.host).top) || 68;
     const avail = window.innerHeight - stickTop - 16 - chrome; // below the sticky top bar, small bottom gap
     const userHeight = v("pianoRoll", "height") as number;
@@ -308,7 +308,7 @@ export function createPlayground(opts: {
     arr.update({ maxHeight: tracksMax });
   }
   window.addEventListener("resize", () => fitTracks());
-  // The first fit can run before the track rows / detail bar have their final size (mount, load, track
+  // The first fit can run before the track rows have their final size (mount, load, track
   // changes), so refit whenever the widget's size changes. fitTracks is idempotent, so this settles.
   let fitQueued = false;
   new ResizeObserver(() => {
@@ -583,7 +583,7 @@ export function createPlayground(opts: {
         title: midi?.name.replace(/\.[^.]+$/, "") ?? (audio.length ? "Audio" : "Band demo"),
         parse: { splitBy: splitByChannel ? "channel" : "auto" },
       });
-      requestAnimationFrame(fitTracks); // the detail bar's title may change height once loaded
+      requestAnimationFrame(fitTracks); // the track rows may change height once loaded
     },
     setTheme(theme) {
       ml?.setTheme(theme);

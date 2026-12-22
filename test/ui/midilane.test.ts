@@ -91,24 +91,15 @@ describe("layouts", () => {
     expect(ml.root.querySelector<HTMLElement>(".ml-pr-body")!.style.height).toBe("380px");
   });
 
-  test("tracks+pianoroll: both views, detail bar, roll height 320, first MIDI track selected", async () => {
+  test("tracks+pianoroll: both views, roll height 320, first MIDI track selected", async () => {
     const ml = await widget({ layout: "tracks+pianoroll" });
     expect(ml.arrangement).not.toBeNull();
     expect(ml.pianoRoll).not.toBeNull();
-    expect(ml.root.querySelector(".ml-pr-bar")).not.toBeNull();
     expect(ml.root.querySelector<HTMLElement>(".ml-pr-body")!.style.height).toBe("320px");
     expect(ml.arrangement!.selectedTrack?.id).toBe("midi-0");
     expect(ml.pianoRoll!.focusTrackId).toBe("midi-0");
     expect(ml.viewport).toBe(ml.arrangement!.viewport);
     expect(ml.viewport).toBe(ml.pianoRoll!.viewport);
-  });
-
-  // 60262fa: detailBar: false hides the Selected / All tracks bar; the roll still follows the selection.
-  test("tracks+pianoroll with detailBar: false", async () => {
-    const ml = await widget({ layout: "tracks+pianoroll", detailBar: false });
-    expect(ml.root.querySelector(".ml-pr-bar")).toBeNull();
-    ml.arrangement!.select("midi-1");
-    expect(ml.pianoRoll!.focusTrackId).toBe("midi-1");
   });
 
   // detailOpen: "onSelect" (GarageBand style): the roll appears only once a track is selected.
@@ -144,12 +135,6 @@ describe("layouts", () => {
     click("midi-0");
     expect(ml.detailOpen).toBe(true);
     expect(ml.pianoRoll!.focusTrackId).toBe("midi-0");
-    // without the detail bar the close button floats over the roll's ruler
-    const bare = await widget({ layout: "tracks+pianoroll", detailOpen: "onSelect", detailBar: false });
-    expect(bare.root.querySelector(".ml-pr-bar")).toBeNull();
-    bare.arrangement!.select("midi-0");
-    bare.root.querySelector<HTMLButtonElement>(".ml-pr-close-float")!.click();
-    expect(bare.detailOpen).toBe(false);
     // default: no close button, E does nothing
     const def = await widget({ layout: "tracks+pianoroll" });
     expect(def.root.querySelector(".ml-pr-close")).toBeNull();
@@ -199,6 +184,22 @@ describe("layouts", () => {
     expect((await widget({ layout: "tracks+pianoroll" })).root.querySelector(".ml-vresize")).toBeNull();
   });
 
+  // The VS Code extension used to size the track rows itself; `fill` replaced that.
+  test("fill: the dragged roll leaves room for the track rows; tracks layouts only", async () => {
+    const ml = await widget({ layout: "tracks+pianoroll", resizableDetail: true, fill: true });
+    expect(ml.root.classList.contains("ml-fill")).toBe(true);
+    setSize(ml.root, 1000, 1200);
+    setSize(ml.pianoRoll!.root.parentElement!, 1000, 320 + 34); // note area + ruler
+    const handle = ml.root.querySelector<HTMLElement>(".ml-vresize")!;
+    pointer(handle, "pointerdown", { clientY: 1500 });
+    pointer(handle, "pointermove", { clientY: 0 });
+    pointer(handle, "pointerup", { clientY: 0 });
+    expect(ml.pianoRoll!.height).toBe(1200 - 34 - 180); // past the usual 800, short of hiding the rows
+
+    expect((await widget({ layout: "tracks+pianoroll" })).root.classList.contains("ml-fill")).toBe(false);
+    expect((await widget({ layout: "pianoroll", fill: true })).root.classList.contains("ml-fill")).toBe(false);
+  });
+
   test("buttonTooltips: styled tooltips on the widget's buttons; off by default", async () => {
     expect((await widget()).root.querySelector(".ml-btn-tip")).toBeNull();
     const ml = await widget({ buttonTooltips: true });
@@ -244,20 +245,14 @@ describe("layouts", () => {
 });
 
 describe("detail roll (tracks+pianoroll)", () => {
-  test("follows the selection; Selected / All tracks switch and crumb", async () => {
+  test("follows the selection; setDetailMode switches between the selected and all tracks", async () => {
     const ml = await widget({ layout: "tracks+pianoroll" });
-    const crumb = ml.root.querySelector(".ml-crumb")!;
-    const seg = [...ml.root.querySelectorAll<HTMLButtonElement>(".ml-seg button")];
-    expect(crumb.textContent).toBe("Song/Piano");
-    expect(seg.map((b) => b.classList.contains("ml-on"))).toEqual([true, false]);
-    ml.arrangement!.select("midi-1");
-    expect(crumb.textContent).toBe("Song/Drums");
-    // a selected drum lane gets every key labelled with drum names
-    expect(ml.root.querySelector(".ml-pr .ml-legend")).not.toBeNull();
-    seg[1].click();
-    expect(crumb.textContent).toBe("Song/All tracks");
-    expect(seg.map((b) => b.classList.contains("ml-on"))).toEqual([false, true]);
     const legend = ml.root.querySelector<HTMLElement>(".ml-pr .ml-legend")!;
+    expect(ml.pianoRoll!.focusTrackId).toBe("midi-0");
+    ml.arrangement!.select("midi-1");
+    expect(ml.pianoRoll!.focusTrackId).toBe("midi-1");
+    expect(legend.style.display).toBe("none");
+    ml.setDetailMode("all");
     expect(legend.style.display).toBe(""); // all tracks: legend with both
     ml.setDetailMode("selected");
     expect(legend.style.display).toBe("none");
@@ -265,7 +260,7 @@ describe("detail roll (tracks+pianoroll)", () => {
 
   test("detailMode 'all' initially", async () => {
     const ml = await widget({ layout: "tracks+pianoroll", detailMode: "all" });
-    expect(ml.root.querySelector(".ml-crumb")!.textContent).toBe("Song/All tracks");
+    expect(ml.root.querySelector<HTMLElement>(".ml-pr .ml-legend")!.style.display).toBe("");
   });
 });
 

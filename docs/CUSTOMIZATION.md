@@ -91,6 +91,15 @@ tracks: { laneHeight: (t) => (t.kind === "audio" ? 90 : t.kind === "midi" && t.i
 tracks: { maxHeight: 400 }
 ```
 
+### Fill the page (or any box with a set height)
+
+```ts
+// <div id="app" style="height: 100vh"></div>
+createMidiLane("#app", { midi, layout: "tracks+pianoroll", fill: true, resizableDetail: true });
+```
+
+The track rows scroll in the room the transport and the piano roll leave.
+
 ### No headers at all (pure timeline)
 
 ```ts

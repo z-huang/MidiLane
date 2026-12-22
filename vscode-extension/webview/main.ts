@@ -76,7 +76,6 @@ async function loadFile() {
     showError(`Cannot parse MIDI: ${(e as Error)?.message ?? e}`);
   }
   if (!ml) build();
-  else fit();
 }
 
 /**
@@ -92,14 +91,11 @@ function build() {
     layout: "tracks+pianoroll",
     buttonTooltips: true,
     detailOpen: "onSelect",
-    detailBar: false,
     resizableDetail: true,
-    detailAnimationMs: DETAIL_ANIMATION_MS,
-    onDetailToggle: () => fitFor(DETAIL_ANIMATION_MS + 50), // the track rows follow the roll as it eases open / closed
+    fill: true, // the whole webview (#app is 100vh): the track rows scroll in the room the roll leaves
     onDetailResize: (height) => {
       state = { ...state, rollHeight: height };
       vscode.setState(state);
-      fit();
     },
     theme: themeOf(config),
     // the track sidebar stays open (no drag-to-close, no edge handle) and its corner stays empty (no file name)
@@ -111,48 +107,16 @@ function build() {
       items: ["play", "stop", "time", "position", "tempo", "spacer", "status", "metronome", "follow", "zoomToggle"], // whole song ⇄ zoomed in around the playhead (also the Z key)
     },
   });
-  // Fill the webview: the track rows take the room left, the piano roll sits at the bottom.
   // no focus ring: the widget is the whole page and keeps focus for its shortcuts
-  Object.assign(ml.root.style, { display: "flex", flexDirection: "column", minHeight: "100vh", boxShadow: "none" });
-  const rollSection = ml.pianoRoll?.root.parentElement;
-  if (rollSection) rollSection.style.marginTop = "auto";
+  ml.root.style.boxShadow = "none";
   ml.root.focus({ preventScroll: true }); // keyboard shortcuts work right away
-  requestAnimationFrame(fit);
+  syncBackground();
 }
 
-const DETAIL_ANIMATION_MS = 220;
-let fitFrame = 0;
-/** Re-fit every frame for `ms` (while the piano roll animates). */
-function fitFor(ms: number) {
-  cancelAnimationFrame(fitFrame);
-  const end = performance.now() + ms;
-  const loop = () => {
-    fit();
-    if (performance.now() < end) fitFrame = requestAnimationFrame(loop);
-  };
-  fitFrame = requestAnimationFrame(loop);
+/** The page behind the widget (seen while it overscrolls) matches it. */
+function syncBackground() {
+  if (ml) document.body.style.background = getComputedStyle(ml.root).backgroundColor;
 }
-
-/** Size the track rows to the room the transport and the piano roll leave. */
-function fit() {
-  if (!ml?.arrangement) return;
-  document.body.style.background = getComputedStyle(ml.root).backgroundColor;
-  const H = window.innerHeight;
-  const arrSection = ml.arrangement.root.parentElement!;
-  const arrBody = (ml.root.querySelector(".ml-arr-body") as HTMLElement | null)?.offsetHeight ?? 0;
-  let others = 2; // root border
-  for (const el of ml.root.children) if (el !== arrSection) others += (el as HTMLElement).offsetHeight;
-  const arrChrome = arrSection.offsetHeight - arrBody; // ruler row, borders
-  ml.arrangement.update({ maxHeight: Math.max(60, H - others - arrChrome) });
-  // keep some track rows visible when the roll is dragged up
-  ml.options.maxDetailHeight = Math.max(120, H - 260);
-}
-
-let resizeFrame = 0;
-window.addEventListener("resize", () => {
-  cancelAnimationFrame(resizeFrame);
-  resizeFrame = requestAnimationFrame(fit);
-});
 
 window.addEventListener("message", (e) => {
   const data = e.data;
@@ -163,7 +127,7 @@ window.addEventListener("message", (e) => {
     if (!ml) return;
     ml.setTheme(themeOf(config));
     if (clipModeOf(prev) !== clipModeOf(config)) ml.arrangement?.update({ clipMode: clipModeOf(config) });
-    fit();
+    syncBackground();
   } else if (data?.type === "file") {
     const bin = atob(data.base64 ?? "");
     const bytes = new Uint8Array(bin.length);
@@ -183,7 +147,7 @@ const themeObserver = new MutationObserver(() => {
   themeFrame = requestAnimationFrame(() => {
     if (ml && config?.theme === "auto") {
       ml.setTheme(themeOf(config));
-      fit();
+      syncBackground();
     }
   });
 });

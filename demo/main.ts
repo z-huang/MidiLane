@@ -52,7 +52,7 @@ const currentTheme = () => (document.documentElement.dataset.theme === "light" ?
   };
   const LAYOUTS: Record<string, { note: string; code: string }> = {
     "tracks+pianoroll": {
-      note: "The reference layout: click a track to inspect it in the piano roll below, or pick “All tracks” for the stacked view. Both panes share zoom & scroll; drag the right edge of the track headers to resize them.",
+      note: "The reference layout: click a track to inspect it in the piano roll below. Both panes share zoom & scroll; drag the right edge of the track headers to resize them.",
       code: `  layout: "tracks+pianoroll",
   tracks: { maxHeight: 440 },  // track area scrolls past this; drag the header edge to resize`,
     },

@@ -126,6 +126,7 @@ class MidiEditorProvider implements vscode.CustomReadonlyEditorProvider<MidiDocu
 <style>
   html, body { margin: 0; padding: 0; height: 100%; background: var(--vscode-editor-background); color: var(--vscode-editor-foreground); }
   body { overflow: auto; }
+  #app:not(:empty) { height: 100vh; }
   #app .ml-root { border: 0; border-radius: 0; }
   #msg { padding: 12px; font-family: var(--vscode-font-family); opacity: .8; }
 </style>

@@ -184,16 +184,10 @@ export interface MidiLaneOptions extends PlayerSource {
   /** What the bottom roll shows initially. Only "tracks+pianoroll". Default "selected". */
   detailMode?: "selected" | "all";
   /**
-   * Show the bar above the bottom roll (song / track crumb + Selected / All tracks switch). Only "tracks+pianoroll".
-   * When hidden, the roll still follows the selected track; switch modes with {@link MidiLane.setDetailMode}.
-   * Default true.
-   */
-  detailBar?: boolean;
-  /**
    * When the bottom roll is on screen. Only "tracks+pianoroll". `"always"`: from the start, with the first MIDI track
    * selected. `"onSelect"` (GarageBand style): hidden, with nothing selected, until a track is selected (click its
-   * header or a clip). Clicking the selected track again, the close button (in the detail bar, or at the right end
-   * of the roll's ruler with `detailBar: false`), Esc, the E key or {@link MidiLane.setDetailOpen} hide it again (E and
+   * header or a clip). Clicking the selected track again, the close button (right end of the roll's
+   * ruler), Esc, the E key or {@link MidiLane.setDetailOpen} hide it again (E and
    * another click also open it). Default "always".
    */
   detailOpen?: "always" | "onSelect";
@@ -212,7 +206,10 @@ export interface MidiLaneOptions extends PlayerSource {
    * "tracks+pianoroll". Default false.
    */
   resizableDetail?: boolean;
-  /** Drag limits of {@link resizableDetail}, in px of note area. Default 80 / 800. */
+  /**
+   * Drag limits of {@link resizableDetail}, in px of note area. Default 80 / 800. With {@link fill} the roll also
+   * stops where it would leave less than about two track rows, and there is no other upper limit by default.
+   */
   minDetailHeight?: number;
   maxDetailHeight?: number;
   /** While the bottom roll is resized by dragging (height of its note area). */
@@ -223,6 +220,12 @@ export interface MidiLaneOptions extends PlayerSource {
    * trailing "(…)" in the title as a key cap: "Play / pause (space)". Not on touch. Default false (the browser's tooltip).
    */
   buttonTooltips?: boolean;
+  /**
+   * Fill the container's height (which must be set, e.g. `height: 100vh`) instead of growing with the content: the
+   * track rows take the room the transport and the bottom roll leave and scroll past it; the bottom roll sits at the
+   * bottom. Only "tracks" and "tracks+pianoroll" (the other layouts have a fixed `height`). Default false.
+   */
+  fill?: boolean;
   /** Extra class on the root. */
   className?: string;
   /** Called after content loads. */
@@ -252,16 +255,12 @@ export class MidiLane {
   readonly ready: Promise<void>;
   private ownsPlayer: boolean;
   private detailMode: "selected" | "all";
-  private crumb?: HTMLElement;
-  private seg?: HTMLElement;
   /** Section above the views that holds the transport when it is not in the corner. */
   private transportRow!: HTMLElement;
   /** Arrangement corner cell (tracks layouts). */
   private cornerEl?: HTMLElement;
   private transportInCorner = false;
   private showRuler: boolean;
-  /** Whether the detail crumb currently includes the song title. */
-  private crumbHasTitle?: boolean;
   private transportPosition: "corner" | "top" = "corner";
   /** `tracks.corner` as given by the user (we own the arrangement's corner callback). */
   private userCorner: ArrangementViewOptions["corner"];
@@ -346,8 +345,9 @@ export class MidiLane {
         },
       });
     } else {
-      const top = h("div", { class: "ml-section" });
+      const top = h("div", { class: "ml-section ml-tracks-section" });
       this.root.append(top);
+      if (options.fill) this.root.classList.add("ml-fill");
       const userSelect = options.tracks?.onTrackSelect;
       const userToggle = options.tracks?.onHeaderToggle;
       const userClick = options.tracks?.onTrackClick;
@@ -391,24 +391,19 @@ export class MidiLane {
         this.placeTransport();
       };
       if (layout === "tracks+pianoroll") {
-        const bottom = (this.detailSection = h("div", { class: "ml-section", style: { position: "relative" } }));
+        const bottom = (this.detailSection = h("div", { class: "ml-section ml-detail-section", style: { position: "relative" } }));
         this.root.append(bottom);
         this.pianoRoll = new PianoRollView(bottom, {
           ...shared,
-          topBar: options.detailBar === false ? null : this.buildDetailBar(),
           height: 320,
           // the track list is the arrangement above: no handle to drag a second one out of the detail roll
           sidebarEdgeHandle: false,
           ...options.pianoRoll,
         });
         if (options.resizableDetail) this.bindDetailResizer(bottom);
-        if (options.detailOpen === "onSelect" && options.detailBar === false) {
-          // no bar to hold the close button: float it over the right end of the roll's ruler
-          const close = this.closeButton();
-          close.classList.add("ml-pr-close-float");
-          bottom.append(close);
-        }
         if (options.detailOpen === "onSelect") {
+          const close = this.closeButton();
+          bottom.append(close);
           this.detailShown = false;
           bottom.style.display = "none";
         }
@@ -518,7 +513,6 @@ export class MidiLane {
       }
       this.renderCorner();
     }
-    if (this.crumbHasTitle !== !this.cornerShowsTitle) this.syncDetail();
     this.transportRow.style.display = tb && !inCorner ? "" : "none";
   }
 
@@ -541,11 +535,6 @@ export class MidiLane {
   private get cornerVisible(): boolean {
     const a = this.arrangement;
     return !!a && this.showRuler && a.headerWidth > 0 && !(a.headerCapped && a.headerWidth < 200);
-  }
-
-  /** The arrangement corner shows the song title, so the detail crumb leaves it out. */
-  private get cornerShowsTitle(): boolean {
-    return this.cornerVisible && !this.transportInCorner && this.userCorner === undefined;
   }
 
   /** Whether the track sidebar is shown (see {@link MidiLaneOptions.sidebar}). Always false in "falling". */
@@ -629,6 +618,14 @@ export class MidiLane {
     a.anim.cancel();
   }
 
+  /** `fill`: the tallest note area that still leaves some track rows visible. No limit otherwise. */
+  private detailRoom(): number {
+    if (!this.options.fill || !this.detailSection) return Infinity;
+    const heightOf = (el: HTMLElement) => el.getBoundingClientRect().height;
+    const chrome = heightOf(this.detailSection) - this.pianoRoll!.height; // the roll's bar, ruler, pedal lane, legend
+    return this.root.clientHeight - heightOf(this.transportRow) - chrome - FILL_MIN_TRACKS;
+  }
+
   private bindDetailResizer(sec: HTMLElement) {
     const pr = this.pianoRoll!;
     const initial = pr.height;
@@ -636,7 +633,7 @@ export class MidiLane {
     sec.append(el);
     const set = (height: number) => {
       const min = this.options.minDetailHeight ?? 80;
-      const max = Math.max(min, this.options.maxDetailHeight ?? 800);
+      const max = Math.max(min, Math.min(this.options.maxDetailHeight ?? (this.options.fill ? Infinity : 800), this.detailRoom()));
       const v = Math.round(Math.max(min, Math.min(max, height)));
       if (v === pr.height) return;
       pr.setHeight(v);
@@ -664,19 +661,6 @@ export class MidiLane {
     el.addEventListener("dblclick", () => set(initial));
   }
 
-  private buildDetailBar(): HTMLElement {
-    this.crumb = h("div", { class: "ml-crumb" });
-    this.seg = h("div", { class: "ml-seg" });
-    for (const [mode, label] of [["selected", "Selected"], ["all", "All tracks"]] as const) {
-      const b = h("button", { text: label, attrs: { type: "button", "data-mode": mode } });
-      b.onclick = () => this.setDetailMode(mode);
-      this.seg.append(b);
-    }
-    const parts = [this.crumb, this.seg];
-    if (this.options.detailOpen === "onSelect") parts.push(this.closeButton());
-    return h("div", { class: "ml-pr-bar" }, parts);
-  }
-
   private closeButton(): HTMLElement {
     const close = h("button", { class: "ml-btn ml-pr-close", attrs: { type: "button", title: "Close (Esc / E)", "aria-label": "Close piano roll" } });
     close.innerHTML = icons.close;
@@ -690,14 +674,6 @@ export class MidiLane {
     const sel = this.arrangement.selectedTrack;
     const all = this.detailMode === "all" || !sel || sel.kind !== "midi";
     pr.update({ tracks: all ? undefined : [sel!.id], focusTrackId: sel?.id ?? null, keyLabels: !all && (sel as MidiTrackData).isDrum ? "all" : "c" });
-    this.seg?.querySelectorAll("button").forEach((b) => b.classList.toggle("ml-on", (b as HTMLElement).dataset.mode === (all ? "all" : "selected")));
-    if (!this.crumb) return;
-    const title = this.player.title;
-    const label = all ? "All tracks" : sel!.name;
-    this.crumb.innerHTML = "";
-    this.crumbHasTitle = !this.cornerShowsTitle;
-    if (title && this.crumbHasTitle) this.crumb.append(title, h("span", { text: "/" }));
-    this.crumb.append(label);
   }
 
   private bindKeys(page: boolean) {
@@ -798,6 +774,9 @@ export class MidiLane {
     this.root.remove();
   }
 }
+
+/** `fill`: height kept for the arrangement while the bottom roll is dragged up (ruler + about two rows), in px. */
+const FILL_MIN_TRACKS = 180;
 
 /** An element that takes typed text (keys typed into it are not shortcuts). */
 function isTextEntry(el: HTMLElement): boolean {

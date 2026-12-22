@@ -9,6 +9,13 @@ const CSS = /* css */ `
 .ml-root:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--ml-accent)}
 .ml-strip.ml-pickable:focus-visible{outline-offset:2px}
 .ml-section+.ml-section{border-top:1px solid var(--ml-border)}
+/* 'fill': the track rows shrink (and scroll) to the room the other sections leave; the detail roll sits at the bottom.
+   The root itself scrolls only when the container is too short for the roll plus one row. */
+.ml-fill{height:100%;display:flex;flex-direction:column;overflow:hidden auto}
+.ml-fill>.ml-section{flex:none}
+.ml-fill>.ml-tracks-section{flex:0 1 auto;min-height:106px;display:flex;flex-direction:column}
+.ml-fill>.ml-tracks-section>.ml-arr{min-height:0}
+.ml-fill>.ml-detail-section{margin-top:auto}
 
 /* ---------- transport ---------- */
 .ml-transport{display:flex;align-items:center;gap:6px;padding:0 10px;height:44px;background:var(--ml-panel);min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain}
@@ -178,9 +185,8 @@ const CSS = /* css */ `
 .ml-vresize{position:absolute;left:0;right:0;top:0;height:7px;margin-top:-4px;cursor:row-resize;z-index:7;touch-action:none}
 .ml-vresize::after{content:"";position:absolute;left:0;right:0;top:3px;height:1px;background:var(--ml-accent);opacity:0;transition:opacity .15s}
 .ml-vresize:hover::after,.ml-vresize.ml-dragging::after{opacity:.8}
-.ml-pr-close{margin-left:auto}
-.ml-pr-close-float{position:absolute;top:2px;right:4px;height:30px;z-index:6;background:var(--ml-panel);opacity:1;color:var(--ml-text-dim)}
-.ml-pr-close-float:hover{background:linear-gradient(var(--ml-hover),var(--ml-hover)) var(--ml-panel);color:var(--ml-text)}
+.ml-pr-close{position:absolute;top:2px;right:4px;height:30px;z-index:6;background:var(--ml-panel);opacity:1;color:var(--ml-text-dim)}
+.ml-pr-close:hover{background:linear-gradient(var(--ml-hover),var(--ml-hover)) var(--ml-panel);color:var(--ml-text)}
 .ml-playhead{position:absolute;top:0;bottom:0;width:1px;background:var(--ml-playhead);will-change:transform;box-shadow:0 0 0 .5px rgba(0,0,0,.25)}
 .ml-playhead::before{content:"";position:absolute;top:0;left:-5px;border:5.5px solid transparent;border-top:7px solid var(--ml-playhead)}
 .ml-empty-header{cursor:default;align-items:center;justify-content:center}
@@ -189,12 +195,6 @@ const CSS = /* css */ `
 
 /* ---------- piano roll ---------- */
 .ml-pr{position:relative;display:flex;flex-direction:column;background:var(--ml-lane)}
-.ml-pr-bar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--ml-background);border-bottom:1px solid var(--ml-border);min-height:44px;flex-wrap:wrap}
-.ml-crumb{display:flex;gap:8px;align-items:center;font-size:var(--ml-font-size-lg);white-space:nowrap}
-.ml-crumb span{color:var(--ml-text-dim)}
-.ml-seg{display:inline-flex;background:var(--ml-panel);border-radius:calc(var(--ml-radius) + 3px);padding:3px;gap:2px}
-.ml-seg button{border:0;background:transparent;padding:5px 12px;border-radius:var(--ml-radius);color:var(--ml-text-dim);cursor:pointer}
-.ml-seg button.ml-on{background:var(--ml-selected);color:var(--ml-text)}
 .ml-pr-top{display:flex;flex:none;border-bottom:1px solid var(--ml-border);background:var(--ml-panel)}
 .ml-pr-body{position:relative;display:flex;flex:none;overflow:hidden}
 .ml-pr-keys{flex:none;position:relative;cursor:pointer;border-right:1px solid var(--ml-border)}
@@ -229,7 +229,6 @@ const CSS = /* css */ `
 .ml-pan{width:28px;height:28px}
 .ml-chip{padding:7px 12px 7px 9px}
 .ml-chip i{width:12px;height:12px}
-.ml-seg button{padding:8px 14px}
 .ml-menu-item{padding:10px 12px}
 .ml-hresize{width:20px;margin-left:-10px}
 .ml-hresize::after{left:10px}

@@ -39,7 +39,7 @@ Content (same fields as [`PlayerSource`](#playersource)):
 |---|---|---|---|
 | `midi` | `BinarySource` | – | MIDI file: URL, `ArrayBuffer`, typed array, `Blob`/`File`. |
 | `audio` | `(AudioSource \| BinarySource)[]` | `[]` | Audio tracks (rows with waveforms). |
-| `title` | `string` | file name | Title shown in the transport / breadcrumb. |
+| `title` | `string` | file name | Title shown in the transport / arrangement corner. |
 | `parse` | `ParseMidiOptions` | – | How MIDI becomes lanes (`splitBy`, `skipEmptyTracks`, `trackName`). |
 | `trackOverrides` | `Record<id \| index, {name,color,meta,muted,solo,gainDb,trimDb,pan}>` | – | Per-track overrides, keyed by id (`"midi-2"`, `"audio-0"`) or MIDI lane index. `trimDb` is a hidden pre-fader gain, see [Per-track trim](#per-track-trim). |
 | `beatGrid` | `BeatGridInput` | – | Explicit `{ beats?, downbeats?, beatsPerBar?, firstBar? }` in seconds. The ruler and grid follow it. See [BeatGrid](#beatgrid). |
@@ -81,15 +81,15 @@ Layout and behaviour:
 | `pianoRoll` | `Partial<PianoRollViewOptions>` | – | Forwarded to the piano roll. **Only `pianoroll` and `tracks+pianoroll`** (where a few fields are managed by the widget, see [Options by layout](#options-by-layout)). |
 | `falling` | `Partial<FallingNotesViewOptions>` | – | Forwarded to the falling-notes view. **Only `falling`.** |
 | `detailMode` | `"selected" \| "all"` | `"selected"` | **Only `tracks+pianoroll`:** what the bottom roll shows. |
-| `detailBar` | `boolean` | `true` | **Only `tracks+pianoroll`:** show the bar above the bottom roll (crumb + Selected / All tracks switch). `false` hides it; the roll still follows the selection and `setDetailMode()` still works. |
-| `detailOpen` | `"always" \| "onSelect"` | `"always"` | **Only `tracks+pianoroll`:** when the bottom roll is on screen. `"always"`: from the start, with the first MIDI track selected. `"onSelect"` (GarageBand style): hidden, nothing selected, until a track is selected (click its header or a clip). Clicking the selected track again, the close button (right end of the detail bar; with `detailBar: false`, floating over the right end of the roll's ruler), Esc, the E key or `setDetailOpen(false)` hide it again (E and another click also open it). |
+| `detailOpen` | `"always" \| "onSelect"` | `"always"` | **Only `tracks+pianoroll`:** when the bottom roll is on screen. `"always"`: from the start, with the first MIDI track selected. `"onSelect"` (GarageBand style): hidden, nothing selected, until a track is selected (click its header or a clip). Clicking the selected track again, the close button (right end of the roll's ruler), Esc, the E key or `setDetailOpen(false)` hide it again (E and another click also open it). |
 | `detailAnimationMs` | `number` | `220` | **Only `tracks+pianoroll`:** duration of the bottom roll's open / close animation (its height eases between 0 and full; a toggle mid-way reverses from where it is). `0` = at once. |
 | `onDetailToggle` | `(open) => void` | – | **Only `tracks+pianoroll`:** the bottom roll was shown / hidden; called when the change starts, before the `detailAnimationMs` animation. |
 | `resizableDetail` | `boolean` | `false` | **Only `tracks+pianoroll`:** drag the top edge of the bottom roll to change its height (`pianoRoll.height`, the note area); double-click resets. |
-| `minDetailHeight` / `maxDetailHeight` | `number` | `80` / `800` | Drag limits of `resizableDetail`. |
+| `minDetailHeight` / `maxDetailHeight` | `number` | `80` / `800` | Drag limits of `resizableDetail`. With `fill` the roll also stops where it would leave less than about two track rows, and has no other upper limit by default. |
 | `onDetailResize` | `(height) => void` | – | While the bottom roll is resized by dragging. |
 | `player` | `Player` | new | Bring your own player (not destroyed with the widget). |
 | `engine` | `AudioEngine` | shared | Engine for the created player. |
+| `fill` | `boolean` | `false` | **Only `tracks` and `tracks+pianoroll`:** fill the container's height (which must be set, e.g. `height: 100vh`) instead of growing with the content. The track rows take the room the transport and the bottom roll leave and scroll past it; the bottom roll sits at the bottom. |
 | `className` | `string` | – | Extra class on the root. |
 | `onLoad` | `(ml) => void` | – | After content loads. |
 | `onError` | `(error) => void` | `console.error` | Load / playback errors. |
@@ -113,7 +113,6 @@ createMidiLane(el, {
 ```
 
 The corner cell shows the transport when it sits there; otherwise `tracks.corner` (default: the song title; `null` = empty).
-In "tracks+pianoroll" the bar above the piano roll repeats the title only when the corner doesn't show it.
 
 ### Options by layout
 
@@ -137,8 +136,8 @@ Options that don't apply to the current layout are ignored silently (no error, n
 | `pianoRoll: {…}` | – | ✅ | ⚠️ ⁶ | – |
 | `falling: {…}` | – | – | – | ✅ |
 | `detailMode`, `setDetailMode()` | – | – | ✅ | – |
-| `detailBar` | – | – | ✅ | – |
 | `detailOpen`, `setDetailOpen()`, `detailAnimationMs`, `resizableDetail` (+ min / max, callbacks) | – | – | ✅ | – |
+| `fill` | ✅ | – | ✅ | – |
 | `sidebar`, `setSidebar()`, `"sidebar"` item | ✅ (header column) | ✅ (track list, default off) | ✅ (header column) | – |
 
 1. **Audio tracks** (`audio`) play in every layout, but only `tracks` / `tracks+pianoroll` draw them (as waveform rows).
@@ -153,7 +152,7 @@ Options that don't apply to the current layout are ignored silently (no error, n
    (`transport.position: "top"`, `transport: false`, …).
 6. In `tracks+pianoroll` the widget drives the bottom roll from the track selection, so it **overwrites**
    `pianoRoll.tracks`, `pianoRoll.focusTrackId` and `pianoRoll.keyLabels` (`"all"` for a selected drum track, else `"c"`).
-   Use `detailMode` / `arrangement.select(id)` instead. `pianoRoll.topBar` replaces the built-in Selected / All tracks bar.
+   Use `detailMode` / `arrangement.select(id)` instead.
    `pianoRoll.height` defaults to 320 here (380 in `pianoroll`).
 7. In `falling`: one finger scrolls the page; two fingers drag vertically to scrub (the notes follow the fingers) and
    pinch to change the fall speed. `falling.oneFingerScrub: true` makes one finger scrub too (for full-screen layouts).

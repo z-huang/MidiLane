@@ -16,7 +16,7 @@ Change it at runtime with `ml.setTheme(...)` (or `view.setTheme(...)`).
 
 | token | used for |
 |---|---|
-| `background` | Outer background, detail bar. |
+| `background` | Outer background. |
 | `panel` | Headers column, ruler, transport, legend. |
 | `lane` | Timeline background, piano-roll white-key rows. |
 | `laneAlt` | Piano-roll black-key rows. |
