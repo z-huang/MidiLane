@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Convert an SF3 SoundFont (Ogg Vorbis samples) to SF2 (16-bit PCM), which Apple's MIDISynth can load.
+"""Convert an SF3 SoundFont (Ogg Vorbis samples) to SF2 (16-bit PCM), which the app's synthesizer reads (macOS has no Vorbis decoder).
 
 usage: sf3tosf2.py in.sf3 out.sf2      (needs ffmpeg on PATH)
 
@@ -16,35 +16,18 @@ def chunks(data, off, end):
         off += 8 + size + (size & 1)
 
 def decode(ogg: bytes) -> bytes:
-    """Decode one sample. The PCM starts at the stream's first sample (`skip_manual`: ffmpeg would otherwise drop
-    128 frames at the start, shifting every loop point) and ends at the last page's granule position (the true
-    length; the last packet decodes to more)."""
+    """Decode one sample to exactly what the web player's decoder gives, so that loop points fit: `skip_manual` keeps
+    ffmpeg from cutting the end, and the start-up frames it then leaves in (half a short block, whose size is in the
+    Vorbis header) are dropped here. Ends at the last page's granule position."""
     r = subprocess.run(["ffmpeg", "-v", "error", "-flags2", "+skip_manual", "-f", "ogg", "-i", "pipe:0",
                         "-f", "s16le", "-ac", "1", "pipe:1"], input=ogg, capture_output=True, check=True)
+    short_block = 1 << (ogg[ogg.index(b"\x01vorbis") + 28] & 15)
+    pcm = r.stdout[short_block // 2 * 2:]
     last = ogg.rfind(b"OggS")
     frames = struct.unpack_from("<q", ogg, last + 6)[0] if last >= 0 else -1
-    return r.stdout[:frames * 2] if frames > 0 else r.stdout
-
-MARGIN = 8  # frames the SF2 spec wants before a loop's start and after its end
-
-def loop_margins(raw: bytes, ls: int, le: int):
-    """Give a loop at least MARGIN real frames on both sides. Apple's MIDISynth interpolates past the loop points and
-    crashed reading outside a sample whose loop touched its edge (`KERN_INVALID_ADDRESS`, ~25 % of launches): zero
-    frames go in before an early loop start, and the frames after a late loop end continue the loop (a copy of the
-    frames after the loop start), so the wrap stays seamless."""
-    if le - ls < 2:
-        return raw, ls, le  # no loop
-    if ls < MARGIN:
-        pad = MARGIN - ls
-        raw = b"\0" * (pad * 2) + raw
-        ls, le = ls + pad, le + pad
-    frames = len(raw) // 2
-    if frames - le < MARGIN:
-        tail = b""
-        while len(tail) < MARGIN * 2:
-            tail += raw[ls * 2:le * 2]
-        raw = raw[:le * 2] + tail[:MARGIN * 2]
-    return raw, ls, le
+    if frames <= 0:
+        return pcm
+    return pcm[:frames * 2].ljust(frames * 2, b"\0")
 
 def main(src, dst):
     data = open(src, "rb").read()
@@ -75,7 +58,6 @@ def main(src, dst):
         frames = len(raw) // 2
         le = max(0, min(le, frames))
         ls = max(0, min(ls, le))
-        raw, ls, le = loop_margins(raw, ls, le)
         start = len(out) // 2
         frames = len(raw) // 2
         out += raw + b"\0" * 92  # 46 zero frames after each sample (spec)

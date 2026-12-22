@@ -1,0 +1,402 @@
+import AppKit
+import MidiLaneCore
+
+/// A flipped, layer-backed view that draws with a closure: the AppKit counterpart of a web `<canvas>`.
+class CanvasView: NSView {
+    var drawer: ((CGContext, CGRect) -> Void)?
+    /// Let mouse events fall through (overlays).
+    var passThrough = false
+
+    override var isFlipped: Bool { true }
+
+    init(_ drawer: ((CGContext, CGRect) -> Void)? = nil) {
+        self.drawer = drawer
+        super.init(frame: .zero)
+        wantsLayer = true
+        layerContentsRedrawPolicy = .onSetNeedsDisplay
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let ctx = NSGraphicsContext.current?.cgContext else { return }
+        drawer?(ctx, bounds)
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { passThrough ? nil : super.hitTest(point) }
+}
+
+/// A canvas on the timeline: wheel / trackpad zoom and scroll, pinch, click-to-seek and ruler scrubbing.
+final class TimelineSurface: CanvasView {
+    unowned let host: TimelineView
+    /// Seek on click.
+    var seeks = true
+    /// Called on mouse down with the time; return true to suppress seeking.
+    var onClick: ((Double, NSEvent) -> Bool)?
+    /// Vertical scroll inside the surface (piano roll rows); return true when it scrolled.
+    var panY: ((CGFloat) -> Bool)?
+    /// Called on mouse moves (nil point = exited).
+    var onHover: ((CGPoint?, NSEvent) -> Void)?
+    private var scrubbing = false
+    /// Where the seeking press started (nil = not one); a drag from there scrubs.
+    private var pressX: CGFloat?
+    private var tracking: NSTrackingArea?
+
+    init(host: TimelineView, _ drawer: ((CGContext, CGRect) -> Void)? = nil) {
+        self.host = host
+        super.init(drawer)
+    }
+
+    /// Cached tiles that hold this surface's time-axis content (nil = drawn with `drawer`).
+    private(set) var tiles: TileStrip?
+
+    /// Draw the content in tiles that move with the viewport instead of redrawing on every scroll.
+    func useTiles(_ draw: @escaping (CGContext, TimeFrame, CGSize) -> Void) {
+        let t = TileStrip(axis: .horizontal)
+        t.drawTile = draw
+        t.frame = bounds
+        t.autoresizingMask = [.width, .height]
+        addSubview(t, positioned: .below, relativeTo: nil)
+        tiles = t
+        drawer = nil
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let tracking { removeTrackingArea(tracking) }
+        guard onHover != nil else { return }
+        let t = NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self)
+        addTrackingArea(t)
+        tracking = t
+    }
+
+    override func mouseMoved(with event: NSEvent) { onHover?(convert(event.locationInWindow, from: nil), event) }
+    override func mouseExited(with event: NSEvent) { onHover?(nil, event) }
+
+    override func scrollWheel(with e: NSEvent) {
+        let vp = host.viewport
+        let k: CGFloat = e.hasPreciseScrollingDeltas ? 1 : 16
+        let dx = e.scrollingDeltaX * k, dy = e.scrollingDeltaY * k
+        let x = convert(e.locationInWindow, from: nil).x
+        if e.modifierFlags.contains(.command) || e.modifierFlags.contains(.control) {
+            // ⌘ / ctrl + wheel zooms around the cursor (wheel up = in)
+            vp.zoom(exp(Double(dy) * 0.0025), anchor: vp.xToTime(Double(x)))
+            return
+        }
+        if e.modifierFlags.contains(.option), let panY, abs(dy) > 0 {
+            host.zoomRows(Double(dy))
+            _ = panY
+            return
+        }
+        if abs(dx) > abs(dy) * 0.5, dx != 0 {
+            vp.scrollByHand(-Double(dx), playing: host.player.isPlaying)
+            return
+        }
+        if let panY, dy != 0, panY(-dy) { return }
+        super.scrollWheel(with: e)
+    }
+
+    override func magnify(with e: NSEvent) {
+        let x = convert(e.locationInWindow, from: nil).x
+        host.viewport.zoom(1 + Double(e.magnification), anchor: host.viewport.xToTime(Double(x)))
+    }
+
+    /// Two-finger double tap: readable zoom around the cursor, or back to fit.
+    override func smartMagnify(with e: NSEvent) {
+        let vp = host.viewport
+        let t = vp.xToTime(Double(convert(e.locationInWindow, from: nil).x))
+        if vp.pxPerSecond <= vp.minPxPerSecond + 1e-6 { vp.zoomComfort(t, animate: true) } else { vp.fit(animate: true) }
+    }
+
+    override func mouseDown(with e: NSEvent) {
+        window?.makeFirstResponder(host.firstResponderTarget)
+        pressX = nil
+        let x = convert(e.locationInWindow, from: nil).x
+        let t = host.viewport.xToTime(Double(x))
+        if onClick?(t, e) == true { return }
+        guard seeks, host.clickToSeek else { return }
+        pressX = x
+        host.player.seek(t)
+    }
+
+    override func mouseDragged(with e: NSEvent) {
+        guard let pressX else { return }
+        let x = convert(e.locationInWindow, from: nil).x
+        if !scrubbing {
+            // the scrub starts at the first real move, so a plain click only seeks
+            guard abs(x - pressX) >= 3 else { return }
+            scrubbing = true
+            onHover?(nil, e) // no note tooltip following the pointer
+            host.viewport.interacting = true
+            host.player.beginScrub()
+        }
+        host.player.seek(host.viewport.xToTime(Double(convert(e.locationInWindow, from: nil).x)))
+    }
+
+    override func mouseUp(with e: NSEvent) {
+        pressX = nil
+        guard scrubbing else { return }
+        scrubbing = false
+        host.viewport.interacting = false
+        host.player.endScrub()
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+/// The playhead line with its triangle (`.ml-playhead`).
+final class PlayheadView: NSView {
+    var color = RGBA.white { didSet { needsDisplay = true } }
+    static let width: CGFloat = 11
+
+    override var isFlipped: Bool { true }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let ctx = NSGraphicsContext.current?.cgContext else { return }
+        let cx = Self.width / 2
+        ctx.fill(CGRect(x: cx - 1, y: 0, width: 2, height: bounds.height), RGBA(0, 0, 0, 0.25))
+        ctx.fill(CGRect(x: cx - 0.5, y: 0, width: 1, height: bounds.height), color)
+        ctx.beginPath()
+        ctx.move(to: CGPoint(x: 0, y: 0))
+        ctx.addLine(to: CGPoint(x: Self.width, y: 0))
+        ctx.addLine(to: CGPoint(x: cx, y: 7))
+        ctx.closePath()
+        ctx.setFill(color)
+        ctx.fillPath()
+    }
+}
+
+/// Clips the playhead to the timeline area and moves it.
+final class PlayheadLayer: NSView {
+    let line = PlayheadView()
+
+    override var isFlipped: Bool { true }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.masksToBounds = true
+        addSubview(line)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func place(_ x: Double, visible: Bool) {
+        line.isHidden = !visible
+        let f = CGRect(x: CGFloat(x).rounded() - PlayheadView.width / 2, y: 0, width: PlayheadView.width, height: bounds.height)
+        if line.frame != f { line.frame = f }
+    }
+}
+
+/// The draggable edge of a header column / sidebar (`.ml-hresize`), or of the bottom roll (`.ml-vresize`).
+final class ResizerView: NSView {
+    var accent = RGBA.white
+    var edge = false { didSet { needsDisplay = true } }
+    /// Drags up / down (the top edge of the bottom roll) instead of left / right.
+    var vertical = false
+    /// `d`: px to the right, or up when `vertical`.
+    var onDrag: ((_ phase: Phase, _ d: CGFloat) -> Void)?
+    var onDoubleClick: (() -> Void)?
+    private var hover = false
+    private var dragging = false
+    private var tracking: NSTrackingArea?
+
+    enum Phase { case began, changed, ended }
+
+    override var isFlipped: Bool { true }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let tracking { removeTrackingArea(tracking) }
+        let t = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect, .cursorUpdate], owner: self)
+        addTrackingArea(t)
+        tracking = t
+        // a view that moves away from under the pointer gets no mouseExited: the line would stay lit
+        if hover, let window, !bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil)) {
+            hover = false
+            needsDisplay = true
+        }
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        hover = false
+        needsDisplay = true
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func cursorUpdate(with event: NSEvent) { cursor.set() }
+    private var cursor: NSCursor { vertical ? .resizeUpDown : .resizeLeftRight }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: cursor) }
+    override func mouseEntered(with event: NSEvent) { hover = true; needsDisplay = true }
+    override func mouseExited(with event: NSEvent) { hover = false; needsDisplay = true }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard hover || dragging, let ctx = NSGraphicsContext.current?.cgContext else { return }
+        if vertical { return ctx.fill(CGRect(x: 0, y: 3, width: bounds.width, height: 1), accent.alpha(0.8)) }
+        let x: CGFloat = edge ? 0 : 3
+        ctx.fill(CGRect(x: x, y: 0, width: edge ? 2 : 1, height: bounds.height), accent.alpha(0.8))
+    }
+
+    override func mouseDown(with e: NSEvent) {
+        if e.clickCount == 2 { onDoubleClick?(); return }
+        let pos = { (ev: NSEvent) in self.vertical ? ev.locationInWindow.y : ev.locationInWindow.x }
+        let x0 = pos(e)
+        dragging = true
+        onDrag?(.began, 0)
+        window?.trackEvents(matching: [.leftMouseDragged, .leftMouseUp], timeout: .infinity, mode: .eventTracking) { ev, stop in
+            guard let ev else { return }
+            if ev.type == .leftMouseUp {
+                self.dragging = false
+                self.needsDisplay = true
+                self.onDrag?(.ended, pos(ev) - x0)
+                stop.pointee = true
+            } else {
+                self.onDrag?(.changed, pos(ev) - x0)
+            }
+        }
+    }
+}
+
+/// Base of the timeline views (port of `BaseView`): theme, viewport, player subscriptions, grid, per-frame overlay.
+public class TimelineView: NSView {
+    public let player: Player
+    public let viewport: Viewport
+    public var theme: Theme {
+        didSet { if theme != oldValue { themeChanged() } }
+    }
+    /// Click / drag on the ruler or lanes seeks. Default true.
+    public var clickToSeek = true
+    /// Draw the time grid. Default true.
+    public var showGrid = true { didSet { invalidate() } }
+    public var gridDetail = GridDetail.sub { didSet { invalidate() } }
+    public var gridSubdivision = 4 { didSet { invalidate() } }
+    public var rulerHeight: CGFloat = 34
+    /// Who should get keyboard focus when the timeline is clicked (the MidiLaneView).
+    weak var focusTarget: NSResponder?
+    var firstResponderTarget: NSResponder? { focusTarget ?? self }
+
+    var subs: [Subscription] = []
+    var lastTime: Double = 0
+    private var gridCache: GridSpec?
+    private var gridKey: (Double, Double, Double) = (.nan, .nan, .nan)
+
+    override public var isFlipped: Bool { true }
+
+    init(player: Player, viewport: Viewport, theme: Theme) {
+        self.player = player
+        self.viewport = viewport
+        self.theme = theme
+        lastTime = player.currentTime
+        super.init(frame: .zero)
+        wantsLayer = true
+        subs.append(viewport.onChange.on { [weak self] in self?.viewportChanged() })
+        subs.append(player.onLoad.on { [weak self] in self?.handleLoad() })
+        subs.append(player.onMixer.on { [weak self] in self?.mixerChanged() })
+        subs.append(player.onTrackColor.on { [weak self] _ in self?.colorsChanged() })
+        subs.append(player.onTime.on { [weak self] t in self?.handleTime(t) })
+        subs.append(player.onPlayState.on { [weak self] _ in
+            guard let self else { return }
+            self.drawFrame(self.player.currentTime)
+        })
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    /// Detach from the viewport (the view is being replaced).
+    public func detach() {
+        subs = []
+        viewport.detach(self)
+    }
+
+    var unit: TimeUnit { player.hasBars ? .bars : .seconds }
+
+    /// Grid for the current viewport (cached until the viewport changes).
+    func grid(width: Double) -> GridSpec {
+        let key = (viewport.scrollTime, viewport.pxPerSecond, width)
+        if let g = gridCache, key == gridKey { return g }
+        let g = computeGrid(viewport, player.tempoMap, unit, subdivision: gridSubdivision, width: width)
+        gridCache = g
+        gridKey = key
+        return g
+    }
+
+    func handleLoad() {
+        rebuild()
+        viewport.setDuration(contentEnd())
+        needsLayout = true
+        invalidate()
+    }
+
+    private var lastPps = Double.nan
+
+    private func viewportChanged() {
+        if viewport.pxPerSecond == lastPps {
+            scrolled()
+        } else {
+            lastPps = viewport.pxPerSecond
+            if viewport.glideAhead != nil { scrolled() } else { invalidate() }
+        }
+    }
+
+    /// The viewport scrolled at the same zoom: move cached content (default: redraw everything).
+    func scrolled() { invalidate() }
+
+    /// Grid for one tile.
+    func tileGrid(_ frame: TimeFrame, _ width: CGFloat) -> GridSpec {
+        computeGrid(start: frame.start, pxPerSecond: frame.pps, width: Double(width), player.tempoMap, unit, subdivision: gridSubdivision)
+    }
+
+    /// One ruler tile (labels of lines just left of the tile reach into it).
+    func drawRulerTile(_ ctx: CGContext, _ frame: TimeFrame, _ size: CGSize) {
+        let margin: CGFloat = 60
+        let g = tileGrid(TimeFrame(start: frame.start - Double(margin) / frame.pps, pps: frame.pps), size.width + margin)
+        ctx.saveGState()
+        ctx.translateBy(x: -margin, y: 0)
+        drawRuler(ctx, g, theme, size.width + margin, size.height)
+        ctx.restoreGState()
+    }
+
+    /// Move `surface`'s tiles to the viewport.
+    func place(_ surface: TimelineSurface?) {
+        surface?.tiles?.place(start: viewport.scrollTime, pps: viewport.pxPerSecond, ahead: viewport.glideAhead)
+    }
+
+    func handleTime(_ t: Double) {
+        lastTime = t
+        if player.isPlaying { viewport.followTime(t) }
+        drawFrame(t)
+    }
+
+    /// How far the drawn content reaches (seconds).
+    func contentEnd() -> Double { player.duration }
+
+    // overridable hooks
+    func rebuild() {}
+    func invalidate() {}
+    func drawFrame(_ time: Double) {}
+    func mixerChanged() { invalidate() }
+    func colorsChanged() { rebuild(); invalidate() }
+    func themeChanged() { rebuild(); needsLayout = true; invalidate() }
+    /// ⌥ + wheel on a piano roll: row height zoom.
+    func zoomRows(_ dy: Double) {}
+
+    /// Re-measure after the window or options changed.
+    public func relayout() {
+        needsLayout = true
+        invalidate()
+    }
+}

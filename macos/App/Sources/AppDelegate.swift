@@ -1,5 +1,5 @@
 import AppKit
-import MidiCanvasUI
+import MidiLaneUI
 
 @main
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -37,7 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc func openHelp(_ sender: Any?) {
-        NSWorkspace.shared.open(URL(string: "https://github.com/zionhuang/MidiCanvas")!)
+        NSWorkspace.shared.open(URL(string: "https://github.com/z-huang/MidiLane")!)
     }
 }
 
@@ -94,6 +94,7 @@ enum MainMenu {
         }
         main.addItem(submenu("View", layouts + [
             .separator(),
+            item("Show Piano Roll Below Tracks", #selector(PlayerWindowController.toggleDetail(_:))),
             item("Show Track Sidebar", #selector(PlayerWindowController.toggleTrackSidebar(_:)), "s", [.command, .control]),
             .separator(),
             item("Zoom In", #selector(PlayerWindowController.zoomInView(_:)), "+"),
@@ -132,7 +133,7 @@ enum MainMenu {
         main.addItem(window)
         NSApp.windowsMenu = window.submenu
 
-        let help = submenu("Help", [item("MidiCanvas on GitHub", #selector(AppDelegate.openHelp(_:)))])
+        let help = submenu("Help", [item("MidiLane on GitHub", #selector(AppDelegate.openHelp(_:)))])
         main.addItem(help)
         NSApp.helpMenu = help.submenu
         return main

@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>MidiCanvas</string>
+	<string>MidiLane</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -18,8 +18,8 @@
 			<key>LSItemContentTypes</key>
 			<array>
 				<string>public.midi-audio</string>
-				<string>com.midicanvas.kar</string>
-				<string>com.midicanvas.rmi</string>
+				<string>com.midilane.kar</string>
+				<string>com.midilane.rmi</string>
 			</array>
 			<key>NSDocumentClass</key>
 			<string>$(PRODUCT_MODULE_NAME).MidiDocument</string>
@@ -42,7 +42,7 @@
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.music</string>
 	<key>NSHumanReadableCopyright</key>
-	<string>MidiCanvas</string>
+	<string>MidiLane</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSSupportsAutomaticTermination</key>
@@ -59,7 +59,7 @@
 			<key>UTTypeDescription</key>
 			<string>Karaoke MIDI File</string>
 			<key>UTTypeIdentifier</key>
-			<string>com.midicanvas.kar</string>
+			<string>com.midilane.kar</string>
 			<key>UTTypeTagSpecification</key>
 			<dict>
 				<key>public.filename-extension</key>
@@ -76,7 +76,7 @@
 			<key>UTTypeDescription</key>
 			<string>RIFF MIDI File</string>
 			<key>UTTypeIdentifier</key>
-			<string>com.midicanvas.rmi</string>
+			<string>com.midilane.rmi</string>
 			<key>UTTypeTagSpecification</key>
 			<dict>
 				<key>public.filename-extension</key>

@@ -1,7 +1,7 @@
 #if DEBUG
 import AppKit
-import MidiCanvasCore
-import MidiCanvasUI
+import MidiLaneCore
+import MidiLaneUI
 
 /// Debug-only UI test driver: `-uitest <dir>` replays a scripted session inside the app (synthesized mouse /
 /// scroll / key events sent to the window, so no Accessibility permission is needed) and saves a PNG of the
@@ -11,9 +11,10 @@ final class UITestDriver {
     private let dir: URL
     private var steps: [(String, Double, () -> Void)] = []
     private var n = 0
+    private let savedRollHeight = UserDefaults.standard.object(forKey: "rollHeight")
 
     private var window: NSWindow { wc.window! }
-    private var canvas: MidiCanvasView { wc.canvas }
+    private var canvas: MidiLaneView { wc.canvas }
 
     static func startIfRequested(_ wc: PlayerWindowController) {
         guard let path = UserDefaults.standard.string(forKey: "uitest") else { return }
@@ -118,13 +119,18 @@ final class UITestDriver {
 
     // MARK: geometry of the default layout
 
-    let top: CGFloat = 44, ruler: CGFloat = 34, rowH: CGFloat = 72
+    var top: CGFloat { canvas.transportHeight + 1 }
+    let ruler: CGFloat = 34, rowH: CGFloat = 72
     var headerW: CGFloat { canvas.arrangement?.headerWidth ?? 0 }
     func rowY(_ i: Int) -> CGFloat { top + ruler + rowH * CGFloat(i) }
-    func mute(_ i: Int) -> CGPoint { CGPoint(x: headerW - 1 - 10 - 24 - 6 - 12, y: rowY(i) + 19) }
-    func solo(_ i: Int) -> CGPoint { CGPoint(x: headerW - 1 - 10 - 12, y: rowY(i) + 19) }
-    func fader(_ i: Int) -> CGPoint { CGPoint(x: headerW - 1 - 10 - 42 - 6 - 41, y: rowY(i) + 51) }
-    func pan(_ i: Int) -> CGPoint { CGPoint(x: headerW - 1 - 10 - 21, y: rowY(i) + 51) }
+    func mute(_ i: Int) -> CGPoint { CGPoint(x: headerW - 1 - 10 - 24 - 6 - 12, y: rowY(i) + 20) }
+    func solo(_ i: Int) -> CGPoint { CGPoint(x: headerW - 1 - 10 - 12, y: rowY(i) + 20) }
+    func fader(_ i: Int) -> CGPoint { CGPoint(x: headerW - 1 - 10 - 24 - 6 - 41, y: rowY(i) + 51) }
+    func pan(_ i: Int) -> CGPoint { CGPoint(x: headerW - 1 - 10 - 12, y: rowY(i) + 51) }
+
+    func name(_ i: Int) -> CGPoint { CGPoint(x: 40, y: rowY(i) + 20) }
+    /// The bottom roll's close button.
+    var close: CGPoint { CGPoint(x: canvas.bounds.width - 20, y: canvas.bounds.height - canvas.detailHeight - 35 + 18) }
 
     // MARK: script
 
@@ -151,7 +157,19 @@ final class UITestDriver {
         }
         step("drag-fader-drums-down") { self.drag(self.fader(0), CGPoint(x: self.fader(0).x - 50, y: self.fader(0).y)) }
         step("drag-pan-pad-right") { self.drag(self.pan(3), CGPoint(x: self.pan(3).x + 40, y: self.pan(3).y)) }
-        step("select-lead-clip") { self.click(CGPoint(x: self.headerW + 800, y: self.rowY(4) + 40)) }
+        step("fader-back-to-0dB-detent") { self.drag(self.fader(0), CGPoint(x: self.fader(0).x + 52, y: self.fader(0).y)) }
+        step("select-lead-opens-roll", wait: 0.6) { self.click(self.name(4)) }
+        step("click-again-closes-roll", wait: 0.6) { self.click(self.name(4)) }
+        step("select-drums-opens-roll", wait: 0.6) { self.click(self.name(0)) }
+        step("drag-roll-taller", wait: 0.6) {
+            let y = self.canvas.bounds.height - self.canvas.detailHeight - 35
+            self.drag(CGPoint(x: 600, y: y), CGPoint(x: 600, y: y - 60))
+        }
+        step("hover-close-tip", wait: 0.8) { self.move(self.close) }
+        step("close-button", wait: 0.6) { self.click(self.close) }
+        step("key-e-opens-roll", wait: 0.6) { self.key("e", code: 14) }
+        step("key-esc-closes-roll", wait: 0.6) { self.key("\u{1B}", code: 53) }
+        step("lane-drag-scrubs") { self.drag(CGPoint(x: self.headerW + 100, y: self.rowY(2) + 30), CGPoint(x: self.headerW + 400, y: self.rowY(2) + 30)) }
         step("unsolo-unmute") {
             self.click(self.solo(2))
             self.click(self.mute(1))
@@ -159,8 +177,12 @@ final class UITestDriver {
         step("cmd-scroll-zoom-in", wait: 0.6) { self.scroll(CGPoint(x: self.headerW + 300, y: 200), dy: 200, mods: .maskCommand) }
         step("scroll-horizontal") { self.scroll(CGPoint(x: self.headerW + 300, y: 200), dx: -300) }
         step("play-2s", wait: 2.0) { self.key(" ", code: 49) }
+        step("scroll-while-playing-stops-follow") { self.scroll(CGPoint(x: self.headerW + 300, y: 200), dx: -120) }
+        step("key-f-follows-again", wait: 0.6) { self.key("f", code: 3) }
         step("pause") { self.key(" ", code: 49) }
         step("key-0-fit", wait: 0.6) { self.key("0", code: 29) }
+        step("key-z-zooms-in", wait: 0.6) { self.key("z", code: 6) }
+        step("key-z-fits", wait: 0.6) { self.key("z", code: 6) }
         step("ruler-click-seek") { self.click(CGPoint(x: self.headerW + 500, y: self.top + 15)) }
         step("probe") {
             for x in [self.headerW - 4, self.headerW - 1, self.headerW + 2] {
@@ -169,10 +191,11 @@ final class UITestDriver {
             }
         }
         step("header-drag-narrow") { self.drag(CGPoint(x: self.headerW - 1, y: 300), CGPoint(x: 170, y: 300)) }
-        step("header-drag-collapse") { self.drag(CGPoint(x: self.headerW - 1, y: 300), CGPoint(x: 20, y: 300)) }
-        step("header-edge-restore") { self.drag(CGPoint(x: 4, y: 300), CGPoint(x: 260, y: 300)) }
-        step("tracks+roll", wait: 0.6) { self.layoutSeg(.tracksPianoRoll) }
-        step("tracks+roll-all") { self.canvas.detailAll = true }
+        step("header-drag-wide") { self.drag(CGPoint(x: self.headerW - 1, y: 300), CGPoint(x: 260, y: 300)) }
+        step("tracks+roll-all", wait: 0.6) {
+            self.click(self.name(2))
+            self.canvas.detailAll = true
+        }
         step("tracks+roll-hover-note") {
             self.canvas.detailAll = false
             self.move(CGPoint(x: 400, y: 600))
@@ -202,7 +225,10 @@ final class UITestDriver {
         step("narrow-falling", wait: 0.6) { self.resize(640, 460) }
         step("narrow-tracks", wait: 0.6) { self.layoutSeg(.tracks) }
         step("narrow-pianoroll", wait: 0.6) { self.layoutSeg(.pianoRoll) }
-        step("narrow-tracks+roll", wait: 0.6) { self.layoutSeg(.tracksPianoRoll) }
+        step("narrow-tracks+roll", wait: 0.6) {
+            self.layoutSeg(.tracks)
+            self.canvas.setDetailOpen(true)
+        }
         step("light", wait: 0.6) {
             self.resize(1180, 720)
             Preferences.shared.themeMode = .light
@@ -212,6 +238,7 @@ final class UITestDriver {
         step("done") {
             Preferences.shared.themeMode = .auto
             Preferences.shared.layout = .tracks
+            UserDefaults.standard.set(self.savedRollHeight, forKey: "rollHeight")
         }
         next()
     }

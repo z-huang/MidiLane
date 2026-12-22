@@ -1,7 +1,7 @@
-# MidiCanvas for macOS
+# MidiLane for macOS
 
-A native macOS MIDI viewer / player with the same UI as the MidiCanvas web library: arrangement (tracks), tracks +
-piano roll, piano roll and falling notes. Written in Swift with AppKit and CoreGraphics, with no WebView. Also adds a
+A native macOS MIDI viewer / player with the interface of the MidiLane VS Code extension: one row per track, and a
+piano roll that opens below when you pick a track. Piano roll and falling notes layouts are in the View menu. Written in Swift with AppKit and CoreGraphics, with no WebView. Also adds a
 Finder Quick Look preview for `.mid` / `.midi` / `.kar` / `.rmi`.
 
 ## Build
@@ -10,40 +10,54 @@ Finder Quick Look preview for `.mid` / `.midi` / `.kar` / `.rmi`.
 brew install xcodegen ffmpeg   # ffmpeg: only to convert the bundled sound bank once
 cd macos
 xcodegen generate
-open MidiCanvas.xcodeproj      # or:
-xcodebuild -project MidiCanvas.xcodeproj -scheme MidiCanvas -configuration Release -derivedDataPath build/dd build
+open MidiLane.xcodeproj      # or:
+xcodebuild -project MidiLane.xcodeproj -scheme MidiLane -configuration Release -derivedDataPath build/dd build
 ```
 
 The first build converts `demo/public/soundfonts/GeneralUserGS.sf3` to SF2 (`scripts/sf3tosf2.py`, cached in
-`build-resources/`) because Apple's MIDISynth can't read SF3. Without ffmpeg the app still builds and uses the macOS
-built-in GS sounds.
+`build-resources/`): the synthesizer reads plain SF2, and macOS has no Vorbis decoder for SF3.
 
 Package only (no Xcode project needed):
 
 ```sh
-cd macos/MidiCanvasKit
+cd macos/MidiLaneKit
 swift build
 swift test                                           # parser / tempo map / lanes
-.build/debug/mcrender ../../demo/public/media/band.mid out.png tracks+pianoroll 1200 700 6 dark
+.build/debug/mlrender ../../demo/public/media/band.mid out.png tracks+pianoroll 1200 700 6 dark
 ```
 
-`mcrender <file> <out.png> [tracks|tracks+pianoroll|pianoroll|falling] [width] [height] [time] [dark|light] [zoom]`
-renders a layout offscreen, for checking the look without launching the app.
+`mlrender <file> <out.png> [tracks|tracks+pianoroll[:track]|pianoroll|falling] [width] [height] [time] [dark|light] [zoom]`
+renders a layout offscreen, for checking the look without launching the app (`tracks+pianoroll:2` = `tracks` with the
+third track selected and its roll open).
 
 Interaction check (Debug builds only): `-uitest <dir>` replays a scripted session inside the app (mute / solo, fader
-and pan drags, header resize / collapse, ⌘-scroll zoom, play, layout switches, tooltip, narrow window, light / dark)
+and pan drags, opening / resizing / closing the roll, header resize, zoom and follow keys, play, layout switches, tooltip, narrow window, light / dark)
 with synthesized events, so no Accessibility permission is needed, and saves two PNGs per step: `<step>.png`
 (`cacheDisplay`) and `<step>-layer.png` (the Core Animation layer tree, i.e. the tiles and chips). Both can redraw
 views that the screen still shows stale, so the live-resize steps also save `NN-mid-drag-screen.png`, a real
 `screencapture` of the window (needs Screen Recording permission for the terminal):
 
 ```sh
-build/dd/Build/Products/Debug/MidiCanvas.app/Contents/MacOS/MidiCanvas ../demo/public/media/band.mid -uitest /tmp/ui -theme dark
+build/dd/Build/Products/Debug/MidiLane.app/Contents/MacOS/MidiLane ../demo/public/media/band.mid -uitest /tmp/ui -theme dark
 ```
 
 Profiling: `-autoplay YES` starts playing on open and `-zoom <factor>` opens zoomed in (so the view follows the
 playhead). The opt-in soak test plays a file for a few seconds in the test runner:
-`MC_SOAK_BANK=<sf2> MC_SOAK_MID=<mid> swift test --package-path MidiCanvasKit --filter PlayerSoakTests`.
+`ML_SOAK_BANK=<sf2> ML_SOAK_MID=<mid> swift test --package-path MidiLaneKit --filter PlayerSoakTests`.
+
+## Sound
+
+`MidiLaneSynth` is a SoundFont synthesizer in plain Swift, ported from [SpessaSynth](https://github.com/spessasus/spessasynth_core)
+(Apache-2.0, the patched copy in `vendor/`), which the web player uses. Same bank, same 128-frame blocks, same
+envelopes, filters, modulators and GS effects, so the app sounds like the web version: rendered offline, single notes
+differ by less than -75 dB. `WebParityTests` compares two demo songs with levels rendered by the web synthesizer.
+When the vendored SpessaSynth or a patch changes the sound, port the change and render the levels again.
+
+`mlrender audio <file.mid> <out.raw> <bank.sf2> [seconds]` writes what the app plays (48 kHz float, left then right).
+
+Not ported: GS insertion effects, XG effects (XG files get the GS reverb and chorus), the GS controller matrix, user drum
+sets, per-note tuning dumps (MTS), AWE32 NRPNs. SF3 and DLS banks can't be loaded. Samples are 16 bits, so the few
+peaks that decode above full scale in the web player are clipped here.
 
 ## Drawing
 
@@ -51,29 +65,40 @@ The time-axis content (ruler, lanes, piano-roll notes, falling notes) is drawn w
 view-length long (`TileStrip`), each drawn once into its own layer backing store (`BitmapView`). Playback, scrolling
 and falling notes only move the tiles, which Core Animation composites on the GPU. Sounding-note highlights are small
 views drawn once and moved (`ChipLayer`). Zoom or resize redraws the tiles, and so do content changes (mute, colors,
-theme). The display link runs only while playing.
+theme). The display link runs only while playing, at the screen's full rate; `FrameRateTests` measures that playback reaches
+120 Hz (skipped without a 120 Hz display or in Low Power Mode). A zoom animation (Z) stretches the tiles on
+the GPU and redraws a few per frame, rasterized off the main thread; the same tests cover it.
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `MidiCanvasKit/Sources/MidiCanvasCore` | `SMF` (lenient parser), `TempoMap`, `MidiSong` (lanes like `parseMidi`), `Player` (AVAudioEngine + AVAudioSequencer, one MIDISynth per 16 channels; mixer on CC7 / CC10; metronome; host-clock smoothed time) |
-| `MidiCanvasKit/Sources/MidiCanvasUI` | `Theme` (web tokens), `Viewport`, grid / ruler, `ArrangementView`, `PianoRollView`, `FallingNotesView`, `TransportBar`, `MidiCanvasView` (layouts + shortcuts) |
+| `MidiLaneKit/Sources/MidiLaneCore` | `SMF` (lenient parser), `TempoMap`, `MidiSong` (lanes like `parseMidi`), `Player` (transport, mixer, host-clock smoothed time), `AudioOutput` (AVAudioEngine and the hand-over to the audio thread) |
+| `MidiLaneKit/Sources/MidiLaneSynth` | `SoundFont` (SF2 reader), `Synthesizer` / `Channel` / `Voice`, `Effects` (GS reverb, chorus, delay, EQ), `SongRenderer` (event playback, metronome) |
+| `MidiLaneKit/Sources/MidiLaneUI` | `Theme` (web tokens), `Viewport`, grid / ruler, `ArrangementView`, `PianoRollView`, `FallingNotesView`, `TransportBar`, `MidiLaneView` (layouts + shortcuts) |
 | `App/` | NSDocument viewer app: window with the transport in the titlebar row, menus, Settings, Now Playing |
-| `QuickLook/` | Quick Look preview extension (piano roll + transport, macOS sounds) |
-| `Thumbnail/` | Quick Look thumbnail extension: Finder icons as a small piano roll (`MidiThumbnail`; `mcrender <file> <out.png> thumbnail 256 256`) |
+| `QuickLook/` | Quick Look preview extension (piano roll + transport); holds the sound bank, which the app reads from there |
+| `Thumbnail/` | Quick Look thumbnail extension: Finder icons as a small piano roll (`MidiThumbnail`; `mlrender <file> <out.png> thumbnail 256 256`) |
 | `scripts/` | SF3 → SF2 converter, build phase that bundles the sound bank |
 
 ## Mac specifics
 
 - Trackpad: two-finger scroll pans, pinch zooms (falling notes: fall speed), two-finger double-tap toggles fit /
   readable zoom; ⌘ + scroll zooms; ⌥ + scroll on the piano roll changes the row height.
-- Shortcuts: space, ↩ / Home, ← / → (⇧: 10 s), + / − / 0 / 1, M / S (⌥S: exclusive solo), ⌘1–4 layouts, ⌃⌘S sidebar,
-  ⌥⌘M metronome.
+- Look: `Theme.editorDark` / `editorLight`, the extension's theme with VS Code's default colors (one background for every
+  surface). `Theme.dark` / `light` are the web presets (used by the Finder thumbnails).
+- The volume faders show the track's level (stereo, peak hold, red mark at the right end when it clips), measured like
+  on the web: per synth channel, after the fader and pan, without reverb.
+- Click a track (its header, or a clip) to open its piano roll; click it again, E, Esc or the close button hides it; drag
+  its top edge to resize (double-click resets). The height is remembered.
+- Shortcuts: space, ↩ / Home, ← / → (⇧: 10 s), + / − / 0 / 1, Z (whole song ⇄ readable zoom), F (follow the playhead),
+  E / Esc (piano roll), M / S (⌥S: exclusive solo), ⌘1–3 layouts, ⌃⌘S sidebar, ⌥⌘M metronome. The letters work with
+  Chinese / Japanese input sources too.
+- Scrolling by hand during playback turns following off; F or the follow button turns it back on.
 - Follows the system appearance (or Settings → Appearance); track colors use the system color panel.
 - Control Center / media keys drive the focused (or playing) window; only one window plays at a time.
 - The file reloads when it changes on disk (keeping position and mixer).
-- Settings → Sound bank: GeneralUser GS (bundled, ~200 MB of memory), macOS built-in (light), or any SF2 / DLS.
+- Settings → Sound bank: GeneralUser GS (bundled) or any SF2.
 
 ## Not ported (yet)
 

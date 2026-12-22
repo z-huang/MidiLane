@@ -1,8 +1,7 @@
 #!/bin/sh
 # Xcode build phase: convert GeneralUserGS.sf3 (repo) to SF2 once (cached in build-resources/; redone when the SF3 or
-# the converter changes), copy it into the app.
-# Apple's MIDISynth can't read SF3. Needs python3 + ffmpeg the first time; without them the app falls back to the
-# macOS built-in sounds.
+# the converter changes), copy it into the Quick Look extension, where the app reads it too.
+# The app's synthesizer reads plain SF2 (macOS has no Vorbis decoder for SF3). Needs python3 + ffmpeg the first time.
 set -e
 ROOT="$SRCROOT/.."
 SF2="$SRCROOT/build-resources/GeneralUserGS.sf2"
@@ -13,8 +12,8 @@ if [ ! -f "$SF2" ] || [ "$SF3" -nt "$SF2" ] || [ "$SRCROOT/scripts/sf3tosf2.py" 
     mkdir -p "$SRCROOT/build-resources"
     python3 "$SRCROOT/scripts/sf3tosf2.py" "$SF3" "$SF2"
   else
-    echo "warning: ffmpeg / python3 not found: not bundling GeneralUser GS (the app uses the macOS sounds)"
-    exit 0
+    echo "error: converting the sound bank needs ffmpeg and python3 (brew install ffmpeg); without it the app is silent"
+    exit 1
   fi
 fi
 DEST="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"

@@ -1,17 +1,17 @@
 import AppKit
-import MidiCanvasCore
-import MidiCanvasUI
+import MidiLaneCore
+import MidiLaneUI
 
-/// One window per document: the MidiCanvas UI under a transparent titlebar, transport in the titlebar row.
+/// One window per document: the MidiLane UI under a transparent titlebar, transport in the titlebar row.
 final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
-    let canvas: MidiCanvasView
+    let canvas: MidiLaneView
     private var player: Player { canvas.player }
     private var prefsObserver: NSObjectProtocol?
     private var subs: [Subscription] = []
 
     init(document: MidiDocument) {
         let prefs = Preferences.shared
-        canvas = MidiCanvasView(player: document.player, layout: prefs.layout)
+        canvas = MidiLaneView(player: document.player, layout: prefs.layout)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1180, height: 720),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                               backing: .buffered, defer: false)
@@ -20,7 +20,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         window.minSize = NSSize(width: 560, height: 340)
         window.tabbingMode = .preferred
         window.collectionBehavior.insert(.fullScreenPrimary)
-        // an empty compact toolbar gives the titlebar the height of the transport row, centring the window buttons
+        // an empty compact toolbar makes the titlebar about as high as the transport row; `centerWindowButtons` does the rest
         let toolbar = NSToolbar(identifier: "player")
         toolbar.showsBaselineSeparator = false
         window.toolbar = toolbar
@@ -31,7 +31,10 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         shouldCascadeWindows = true
         window.setFrameAutosaveName("PlayerWindow")
         canvas.transport.leadingInset = 72
+        centerWindowButtons()
         canvas.onLayoutChange = { Preferences.shared.layout = $0 }
+        canvas.detailHeight = CGFloat(prefs.rollHeight)
+        canvas.onDetailResize = { Preferences.shared.rollHeight = Double($0) }
         applyPrefs()
         prefsObserver = NotificationCenter.default.addObserver(forName: Preferences.didChange, object: nil, queue: .main) { [weak self] _ in
             self?.applyPrefs()
@@ -44,6 +47,14 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
 
     deinit {
         if let prefsObserver { NotificationCenter.default.removeObserver(prefsObserver) }
+    }
+
+    /// Make the transport row as high as the system's titlebar, so the window buttons sit in its middle.
+    private func centerWindowButtons() {
+        guard let window, let button = window.standardWindowButton(.closeButton) else { return }
+        window.layoutIfNeeded()
+        let center = window.frame.height - button.convert(button.bounds, to: nil).midY
+        if (16...30).contains(center) { canvas.transportHeight = center * 2 }
     }
 
     private func applyPrefs() {
@@ -78,10 +89,8 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     @objc func skipForward(_ sender: Any?) { player.seek(player.currentTime + 5) }
     @objc func toggleMetronome(_ sender: Any?) { player.metronomeEnabled.toggle() }
 
-    @objc func toggleFollow(_ sender: Any?) {
-        canvas.viewport.follow = canvas.viewport.follow == .off ? .anchor : .off
-        canvas.transport.needsDisplay = true
-    }
+    @objc func toggleFollow(_ sender: Any?) { canvas.viewport.toggleFollow() }
+    @objc func toggleDetail(_ sender: Any?) { canvas.setDetailOpen(!canvas.detailOpen) }
 
     @objc func setLayout(_ sender: NSMenuItem) {
         let l = CanvasLayout.allCases[sender.tag]
@@ -127,6 +136,9 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
             return canvas.layoutMode != .falling
         case #selector(setLayout(_:)):
             item.state = CanvasLayout.allCases[item.tag] == canvas.layoutMode ? .on : .off
+        case #selector(toggleDetail(_:)):
+            item.title = canvas.detailOpen ? "Hide Piano Roll Below Tracks" : "Show Piano Roll Below Tracks"
+            return canvas.layoutMode == .tracks
         case #selector(toggleTrackSidebar(_:)):
             item.title = canvas.sidebarShown ? "Hide Track Sidebar" : "Show Track Sidebar"
             return canvas.layoutMode != .falling

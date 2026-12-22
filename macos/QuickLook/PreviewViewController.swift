@@ -1,18 +1,18 @@
 import AppKit
-import MidiCanvasCore
-import MidiCanvasUI
+import MidiLaneCore
+import MidiLaneUI
 import QuickLookUI
 
 /// Finder Quick Look (space bar) for .mid / .midi / .kar / .rmi: piano roll with the transport, playable with the
-/// macOS built-in GS sounds (small and quick to load).
+/// app's sounds.
 final class PreviewViewController: NSViewController, QLPreviewingController {
-    private let player = Player(soundBank: .system)
-    private var canvas: MidiCanvasView!
+    private let player = Player(soundBank: Bundle.main.url(forResource: "GeneralUserGS", withExtension: "sf2"))
+    private var canvas: MidiLaneView!
 
     override func loadView() {
-        canvas = MidiCanvasView(player: player, layout: .pianoRoll)
+        canvas = MidiLaneView(player: player, layout: .pianoRoll)
         canvas.setSidebar(false)
-        canvas.transport.items = [.play, .stop, .time, .position, .tempo, .title, .status, .metronome, .fit, .layout]
+        canvas.transport.items = [.play, .stop, .time, .position, .tempo, .title, .status, .metronome, .zoomToggle, .layout]
         view = canvas
         preferredContentSize = NSSize(width: 960, height: 560)
     }

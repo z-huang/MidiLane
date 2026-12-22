@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>MidiCanvas Preview</string>
+	<string>MidiLane Preview</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -29,8 +29,8 @@
 			<key>QLSupportedContentTypes</key>
 			<array>
 				<string>public.midi-audio</string>
-				<string>com.midicanvas.kar</string>
-				<string>com.midicanvas.rmi</string>
+				<string>com.midilane.kar</string>
+				<string>com.midilane.rmi</string>
 			</array>
 			<key>QLSupportsSearchableItems</key>
 			<false/>

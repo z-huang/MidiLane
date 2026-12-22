@@ -2,4 +2,4 @@ build/
 build-resources/
 .build/
 .swiftpm/
-MidiCanvas.xcodeproj/
+MidiLane.xcodeproj/

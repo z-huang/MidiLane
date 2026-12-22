@@ -1,5 +1,5 @@
 import AppKit
-import MidiCanvasUI
+import MidiLaneUI
 
 /// Settings: appearance, default layout, clips, track splitting and the sound bank.
 final class SettingsWindowController: NSWindowController {
@@ -30,7 +30,7 @@ final class SettingsWindowController: NSWindowController {
         clips.selectItem(at: ClipMode.allCases.firstIndex(of: p.clipMode) ?? 0)
         split.addItems(withTitles: ["Automatic", "By track", "By channel", "By track and channel"])
         split.selectItem(at: ["auto", "track", "channel", "trackChannel"].firstIndex(of: p.splitMode.rawValue) ?? 0)
-        bank.addItems(withTitles: ["GeneralUser GS (bundled)", "macOS built-in (lighter)", "Custom SF2 / DLS…"])
+        bank.addItems(withTitles: ["GeneralUser GS (bundled)", "Custom SF2…"])
         bank.selectItem(at: Preferences.Bank.allCases.firstIndex(of: p.bank) ?? 0)
         if Preferences.bundledBankURL == nil { bank.item(at: 0)?.isEnabled = false }
         bank.autoenablesItems = false
@@ -88,8 +88,8 @@ final class SettingsWindowController: NSWindowController {
         let choice = Preferences.Bank.allCases[bank.indexOfSelectedItem]
         if choice == .custom {
             let panel = NSOpenPanel()
-            panel.allowedContentTypes = [.init(filenameExtension: "sf2"), .init(filenameExtension: "dls")].compactMap { $0 }
-            panel.message = "Choose an SF2 or DLS sound bank (SF3 is not supported by the macOS synthesizer)."
+            panel.allowedContentTypes = [.init(filenameExtension: "sf2")].compactMap { $0 }
+            panel.message = "Choose an SF2 sound bank (compressed SF3 files are not supported)."
             panel.beginSheetModal(for: window!) { [weak self] r in
                 guard let self else { return }
                 if r == .OK, let u = panel.url {

@@ -1,6 +1,6 @@
 import AppKit
-import MidiCanvasCore
-import MidiCanvasUI
+import MidiLaneCore
+import MidiLaneUI
 
 /// A MIDI file opened for viewing / playback (viewer role: never saved).
 final class MidiDocument: NSDocument {
@@ -8,7 +8,7 @@ final class MidiDocument: NSDocument {
     let player = Player(soundBank: Preferences.shared.soundBank)
 
     override class var autosavesInPlace: Bool { false }
-    override class var readableTypes: [String] { ["public.midi-audio", "com.midicanvas.kar", "com.midicanvas.rmi"] }
+    override class var readableTypes: [String] { ["public.midi-audio", "com.midilane.kar", "com.midilane.rmi"] }
     override class func isNativeType(_ type: String) -> Bool { false }
 
     override func read(from data: Data, ofType typeName: String) throws {

@@ -1,6 +1,6 @@
 import AppKit
 import MediaPlayer
-import MidiCanvasCore
+import MidiLaneCore
 
 /// Control Center / media keys / AirPods: drives the player of the focused (or last played) window.
 final class NowPlaying {

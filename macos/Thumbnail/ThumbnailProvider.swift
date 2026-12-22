@@ -1,6 +1,6 @@
 import AppKit
-import MidiCanvasCore
-import MidiCanvasUI
+import MidiLaneCore
+import MidiLaneUI
 import QuickLookThumbnailing
 
 /// Finder icons for .mid / .midi / .kar / .rmi: a small piano roll of the song's opening (`MidiThumbnail`).

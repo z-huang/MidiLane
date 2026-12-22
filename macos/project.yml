@@ -1,6 +1,6 @@
-name: MidiCanvas
+name: MidiLane
 options:
-  bundleIdPrefix: com.midicanvas
+  bundleIdPrefix: com.midilane
   deploymentTarget:
     macOS: "14.0"
   createIntermediateGroups: true
@@ -14,25 +14,67 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: NO
     DEAD_CODE_STRIPPING: YES
 packages:
-  MidiCanvasKit:
-    path: MidiCanvasKit
+  MidiLaneKit:
+    path: MidiLaneKit
 targets:
-  MidiCanvas:
+  MidiLane:
     type: application
     platform: macOS
     sources:
       - App/Sources
       - App/Resources
     dependencies:
-      - package: MidiCanvasKit
-        product: MidiCanvasUI
-      - target: MidiCanvasQuickLook
+      - package: MidiLaneKit
+        product: MidiLaneUI
+      - target: MidiLaneQuickLook
         embed: true
         codeSign: true
-      - target: MidiCanvasThumbnail
+      - target: MidiLaneThumbnail
         embed: true
         codeSign: true
-    preBuildScripts: []
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.midilane.MidiLane
+        PRODUCT_NAME: MidiLane
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_HARDENED_RUNTIME: YES
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.music
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: MidiLane
+        LSApplicationCategoryType: public.app-category.music
+        NSHumanReadableCopyright: "MidiLane"
+        NSPrincipalClass: NSApplication
+        NSSupportsAutomaticTermination: false
+        NSSupportsSuddenTermination: false
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: MIDI File
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.midi-audio, com.midilane.kar, com.midilane.rmi]
+            NSDocumentClass: $(PRODUCT_MODULE_NAME).MidiDocument
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: com.midilane.kar
+            UTTypeDescription: Karaoke MIDI File
+            UTTypeConformsTo: [public.midi-audio]
+            UTTypeTagSpecification:
+              public.filename-extension: [kar]
+          - UTTypeIdentifier: com.midilane.rmi
+            UTTypeDescription: RIFF MIDI File
+            UTTypeConformsTo: [public.midi-audio]
+            UTTypeTagSpecification:
+              public.filename-extension: [rmi]
+  MidiLaneQuickLook:
+    type: app-extension
+    platform: macOS
+    sources:
+      - QuickLook
+    dependencies:
+      - package: MidiLaneKit
+        product: MidiLaneUI
+      - sdk: Quartz.framework
+    # One copy for both: the sandboxed extension can't read the app's resources, the app can read the extension's.
     postCompileScripts:
       - name: Bundle sound bank
         script: "\"$SRCROOT/scripts/bundle-soundbank.sh\""
@@ -44,50 +86,8 @@ targets:
           - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/GeneralUserGS.sf2
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.midicanvas.MidiCanvas
-        PRODUCT_NAME: MidiCanvas
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        ENABLE_HARDENED_RUNTIME: YES
-        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.music
-    info:
-      path: App/Info.plist
-      properties:
-        CFBundleDisplayName: MidiCanvas
-        LSApplicationCategoryType: public.app-category.music
-        NSHumanReadableCopyright: "MidiCanvas"
-        NSPrincipalClass: NSApplication
-        NSSupportsAutomaticTermination: false
-        NSSupportsSuddenTermination: false
-        CFBundleDocumentTypes:
-          - CFBundleTypeName: MIDI File
-            CFBundleTypeRole: Viewer
-            LSHandlerRank: Alternate
-            LSItemContentTypes: [public.midi-audio, com.midicanvas.kar, com.midicanvas.rmi]
-            NSDocumentClass: $(PRODUCT_MODULE_NAME).MidiDocument
-        UTImportedTypeDeclarations:
-          - UTTypeIdentifier: com.midicanvas.kar
-            UTTypeDescription: Karaoke MIDI File
-            UTTypeConformsTo: [public.midi-audio]
-            UTTypeTagSpecification:
-              public.filename-extension: [kar]
-          - UTTypeIdentifier: com.midicanvas.rmi
-            UTTypeDescription: RIFF MIDI File
-            UTTypeConformsTo: [public.midi-audio]
-            UTTypeTagSpecification:
-              public.filename-extension: [rmi]
-  MidiCanvasQuickLook:
-    type: app-extension
-    platform: macOS
-    sources:
-      - QuickLook
-    dependencies:
-      - package: MidiCanvasKit
-        product: MidiCanvasUI
-      - sdk: Quartz.framework
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.midicanvas.MidiCanvas.QuickLook
-        PRODUCT_NAME: MidiCanvasQuickLook
+        PRODUCT_BUNDLE_IDENTIFIER: com.midilane.MidiLane.QuickLook
+        PRODUCT_NAME: MidiLaneQuickLook
         ENABLE_HARDENED_RUNTIME: YES
     entitlements:
       path: QuickLook/QuickLook.entitlements
@@ -97,27 +97,27 @@ targets:
     info:
       path: QuickLook/Info.plist
       properties:
-        CFBundleDisplayName: MidiCanvas Preview
+        CFBundleDisplayName: MidiLane Preview
         NSExtension:
           NSExtensionPointIdentifier: com.apple.quicklook.preview
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PreviewViewController
           NSExtensionAttributes:
             QLIsDataBasedPreview: false
             QLSupportsSearchableItems: false
-            QLSupportedContentTypes: [public.midi-audio, com.midicanvas.kar, com.midicanvas.rmi]
-  MidiCanvasThumbnail:
+            QLSupportedContentTypes: [public.midi-audio, com.midilane.kar, com.midilane.rmi]
+  MidiLaneThumbnail:
     type: app-extension
     platform: macOS
     sources:
       - Thumbnail
     dependencies:
-      - package: MidiCanvasKit
-        product: MidiCanvasUI
+      - package: MidiLaneKit
+        product: MidiLaneUI
       - sdk: QuickLookThumbnailing.framework
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.midicanvas.MidiCanvas.Thumbnail
-        PRODUCT_NAME: MidiCanvasThumbnail
+        PRODUCT_BUNDLE_IDENTIFIER: com.midilane.MidiLane.Thumbnail
+        PRODUCT_NAME: MidiLaneThumbnail
         ENABLE_HARDENED_RUNTIME: YES
     entitlements:
       path: Thumbnail/Thumbnail.entitlements
@@ -127,10 +127,10 @@ targets:
     info:
       path: Thumbnail/Info.plist
       properties:
-        CFBundleDisplayName: MidiCanvas Thumbnail
+        CFBundleDisplayName: MidiLane Thumbnail
         NSExtension:
           NSExtensionPointIdentifier: com.apple.quicklook.thumbnail
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ThumbnailProvider
           NSExtensionAttributes:
-            QLSupportedContentTypes: [public.midi-audio, com.midicanvas.kar, com.midicanvas.rmi]
+            QLSupportedContentTypes: [public.midi-audio, com.midilane.kar, com.midilane.rmi]
             QLThumbnailMinimumDimension: 16

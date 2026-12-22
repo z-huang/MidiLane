@@ -1,18 +1,16 @@
 import AppKit
-import MidiCanvasCore
-import MidiCanvasUI
+import MidiLaneCore
+import MidiLaneUI
 
 /// User settings (UserDefaults). Changes are broadcast with `Preferences.didChange`.
 final class Preferences {
     static let shared = Preferences()
-    static let didChange = Notification.Name("MidiCanvasPreferencesDidChange")
+    static let didChange = Notification.Name("MidiLanePreferencesDidChange")
 
     enum Bank: String, CaseIterable {
-        /// GeneralUser GS (bundled with the app): richer, ~200 MB of memory.
+        /// GeneralUser GS, the web player's sounds (bundled with the app).
         case bundled
-        /// The macOS GS set: small and quick.
-        case system
-        /// An SF2 / DLS file the user picked.
+        /// An SF2 file the user picked.
         case custom
     }
 
@@ -34,18 +32,24 @@ final class Preferences {
     }
 
     var clipMode: ClipMode {
-        get { ClipMode(rawValue: d.string(forKey: "clipMode") ?? "") ?? .segments }
+        get { ClipMode(rawValue: d.string(forKey: "clipMode") ?? "") ?? .none }
         set { set(newValue.rawValue, "clipMode") }
     }
 
     var showPedals: Bool {
-        get { d.object(forKey: "showPedals") as? Bool ?? true }
+        get { d.object(forKey: "showPedals") as? Bool ?? false }
         set { set(newValue, "showPedals") }
     }
 
     var velocityOpacity: Bool {
-        get { d.bool(forKey: "velocityOpacity") }
+        get { d.object(forKey: "velocityOpacity") as? Bool ?? true }
         set { set(newValue, "velocityOpacity") }
+    }
+
+    /// Height of the piano roll below the tracks. Read when a window opens; not broadcast (each window keeps its own).
+    var rollHeight: Double {
+        get { d.object(forKey: "rollHeight") as? Double ?? Double(MidiLaneView.defaultDetailHeight) }
+        set { d.set(newValue, forKey: "rollHeight") }
     }
 
     var splitMode: SplitMode {
@@ -63,16 +67,15 @@ final class Preferences {
         set { set(newValue, "customBank") }
     }
 
-    static var bundledBankURL: URL? { Bundle.main.url(forResource: "GeneralUserGS", withExtension: "sf2") }
+    /// In the Quick Look extension, which plays with it too: its sandbox can't read the app's own resources.
+    static var bundledBankURL: URL? {
+        Bundle.main.builtInPlugInsURL.map { $0.appendingPathComponent("MidiLaneQuickLook.appex") }
+            .flatMap(Bundle.init(url:))?.url(forResource: "GeneralUserGS", withExtension: "sf2")
+    }
 
-    /// The sound bank to use, falling back to the system set when the chosen file is missing.
-    var soundBank: SoundBank {
-        switch bank {
-        case .bundled: return Self.bundledBankURL.map { .file($0) } ?? .system
-        case .system: return .system
-        case .custom:
-            guard let u = customBankURL, FileManager.default.isReadableFile(atPath: u.path) else { return .system }
-            return .file(u)
-        }
+    /// The sound bank to use, falling back to the bundled one when the chosen file is missing.
+    var soundBank: URL? {
+        if bank == .custom, let u = customBankURL, FileManager.default.isReadableFile(atPath: u.path) { return u }
+        return Self.bundledBankURL
     }
 }
