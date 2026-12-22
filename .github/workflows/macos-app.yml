@@ -23,7 +23,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The app bundles the sound bank as SF2, converted from the repo's SF3 with ffmpeg. Done on Linux because Homebrew has
+  # no prebuilt ffmpeg for Intel Macs (compiling it takes over half an hour).
+  soundbank:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: /home/linuxbrew/.linuxbrew/bin/brew install ffmpeg
+      - name: Convert the sound bank
+        run: |
+          export PATH="$PATH:/home/linuxbrew/.linuxbrew/bin"
+          python3 macos/scripts/sf3tosf2.py demo/public/soundfonts/GeneralUserGS.sf3 GeneralUserGS.sf2
+      - uses: actions/upload-artifact@v7
+        with:
+          name: soundbank
+          path: GeneralUserGS.sf2
+          if-no-files-found: error
+          retention-days: 1
+
   build:
+    needs: soundbank
     # Intel: the arm64 runners were out of capacity (jobs gave up after 15 min in the queue). The app is universal anyway.
     runs-on: macos-26-intel
     timeout-minutes: 45
@@ -42,8 +61,24 @@ jobs:
           fi
           echo "version=${version}" >> "$GITHUB_OUTPUT"
 
-      # ffmpeg converts the bundled sound bank from SF3 to SF2
-      - run: brew install xcodegen ffmpeg
+      # not from Homebrew: no prebuilt one for Intel Macs either
+      - name: Install XcodeGen
+        env:
+          VERSION: 2.49.1
+          SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o xcodegen.zip "https://github.com/yonaskolb/XcodeGen/releases/download/${VERSION}/xcodegen.zip"
+          echo "${SHA256}  xcodegen.zip" | shasum -a 256 -c
+          unzip -q xcodegen.zip
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: soundbank
+          path: macos/build-resources
+      # newer than the checkout, so that bundle-soundbank.sh doesn't convert it again
+      - run: touch macos/build-resources/GeneralUserGS.sf2
       - run: macos/scripts/make-dmg.sh
 
       - uses: actions/upload-artifact@v7
