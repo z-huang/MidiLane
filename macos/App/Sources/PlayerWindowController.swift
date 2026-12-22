@@ -11,7 +11,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
 
     init(document: MidiDocument) {
         let prefs = Preferences.shared
-        canvas = MidiLaneView(player: document.player, layout: prefs.layout)
+        canvas = MidiLaneView(player: document.player, layout: prefs.layout.opening(trackCount: document.player.tracks.count))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1180, height: 720),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                               backing: .buffered, defer: false)

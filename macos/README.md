@@ -89,6 +89,7 @@ the GPU and redraws a few per frame, rasterized off the main thread; the same te
   surface). `Theme.dark` / `light` are the web presets (used by the Finder thumbnails).
 - The volume faders show the track's level (stereo, peak hold, red mark at the right end when it clips), measured like
   on the web: per synth channel, after the fader and pan, without reverb.
+- A file with a single track opens in the piano roll instead of the track list (unless falling notes is the chosen layout).
 - Click a track (its header, or a clip) to open its piano roll; click it again, E, Esc or the close button hides it; drag
   its top edge to resize (double-click resets). The height is remembered.
 - Shortcuts: space, ↩ / Home, ← / → (⇧: 10 s), + / − / 0 / 1, Z (whole song ⇄ readable zoom), F (follow the playhead),

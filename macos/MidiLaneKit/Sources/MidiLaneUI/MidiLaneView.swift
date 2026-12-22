@@ -24,6 +24,12 @@ public enum CanvasLayout: String, CaseIterable, Sendable {
         case .falling: "Falling Notes"
         }
     }
+
+    /// The layout a new window opens in when this is the preferred one: a list of one track says little, so a song
+    /// with a single track opens in the piano roll instead of `tracks`. `falling` stays, it shows the notes anyway.
+    public func opening(trackCount: Int) -> CanvasLayout {
+        self == .tracks && trackCount == 1 ? .pianoRoll : self
+    }
 }
 
 public enum ThemeMode: String, CaseIterable, Sendable {
