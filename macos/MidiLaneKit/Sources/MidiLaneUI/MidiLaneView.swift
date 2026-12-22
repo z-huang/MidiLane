@@ -63,6 +63,8 @@ public final class MidiLaneView: NSView {
     public private(set) var sidebarShown = true
     /// Height of the transport row. Default 44.
     public var transportHeight: CGFloat = 44 { didSet { if transportHeight != oldValue { needsLayout = true } } }
+    /// Space left free between the transport and the views, for the window's tab bar (default 0). Only with `embedTransport`.
+    public var tabBarHeight: CGFloat = 0 { didSet { if tabBarHeight != oldValue { needsLayout = true } } }
     /// For very small views (Finder's Get Info, preview column): a slim transport with play and time, and a piano roll
     /// with only the notes. Default false.
     public var compact = false { didSet { if compact != oldValue { applyCompact() } } }
@@ -345,8 +347,8 @@ public final class MidiLaneView: NSView {
         if embedTransport {
             let transportHeight = compact ? Self.compactTransportHeight : self.transportHeight
             transport.frame = CGRect(x: 0, y: 0, width: bounds.width, height: transportHeight)
-            transportLine.frame = CGRect(x: 0, y: transportHeight, width: bounds.width, height: 1)
-            top = transportHeight + 1
+            transportLine.frame = CGRect(x: 0, y: transportHeight + tabBarHeight, width: bounds.width, height: 1)
+            top = transportHeight + tabBarHeight + 1
         }
         transportLine.isHidden = !embedTransport
         content.frame = CGRect(x: 0, y: top, width: bounds.width, height: max(0, bounds.height - top))

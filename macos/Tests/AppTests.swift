@@ -47,6 +47,36 @@ final class AppTests: XCTestCase {
         XCTAssertNil(center.nowPlayingInfo)
     }
 
+    /// Regression: with several tabs, the tab bar covered the ruler.
+    func testViewsStartBelowTheTabBar() throws {
+        let docs = try (0..<2).map { _ in try MidiDocument(contentsOf: try temporarySong(), ofType: "public.midi-audio") }
+        defer { docs.forEach { $0.close() } }
+        docs.forEach { $0.makeWindowControllers() }
+        let wcs = try docs.map { try XCTUnwrap($0.windowControllers.first as? PlayerWindowController) }
+        let windows = try wcs.map { try XCTUnwrap($0.window) }
+        windows.forEach { $0.tabbingMode = .disallowed }
+        func settle() { RunLoop.main.run(until: Date().addingTimeInterval(0.5)) }
+        func viewsTop(_ i: Int) throws -> CGFloat {
+            wcs[i].canvas.layoutSubtreeIfNeeded()
+            let ruler = try XCTUnwrap(wcs[i].canvas.arrangement)
+            return ruler.convert(ruler.bounds, to: nil).maxY
+        }
+        wcs.forEach { $0.canvas.layoutMode = .tracks }
+        windows[0].makeKeyAndOrderFront(nil)
+        settle()
+        XCTAssertEqual(wcs[0].canvas.tabBarHeight, 0)
+        windows[0].addTabbedWindow(windows[1], ordered: .above)
+        for i in 0..<2 {
+            windows[i].makeKeyAndOrderFront(nil)
+            settle()
+            XCTAssertGreaterThan(wcs[i].canvas.tabBarHeight, 15)
+            XCTAssertLessThanOrEqual(try viewsTop(i), windows[i].contentLayoutRect.maxY)
+        }
+        windows[1].close()
+        settle()
+        XCTAssertEqual(wcs[0].canvas.tabBarHeight, 0)
+    }
+
     /// Regression: clicking the Dock icon without windows opened two Open panels (AppKit adds one after `true`).
     func testReopenShowsOnePanel() {
         let delegate = AppDelegate()

@@ -8,6 +8,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     private var player: Player { canvas.player }
     private var prefsObserver: NSObjectProtocol?
     private var subs: [Subscription] = []
+    private var layoutRectObserver: NSKeyValueObservation?
 
     init(document: MidiDocument) {
         let prefs = Preferences.shared
@@ -32,6 +33,8 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         window.setFrameAutosaveName("PlayerWindow")
         canvas.transport.leadingInset = 72
         centerWindowButtons()
+        // changes when the tab bar appears or goes away
+        layoutRectObserver = window.observe(\.contentLayoutRect) { [weak self] _, _ in self?.makeRoomForTabBar() }
         canvas.onLayoutChange = { Preferences.shared.layout = $0 }
         canvas.detailHeight = CGFloat(prefs.rollHeight)
         canvas.onDetailResize = { Preferences.shared.rollHeight = Double($0) }
@@ -56,6 +59,14 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         window.layoutIfNeeded()
         let center = window.frame.height - button.convert(button.bounds, to: nil).midY
         if (16...30).contains(center) { canvas.transportHeight = center * 2 }
+    }
+
+    /// The content runs under the titlebar, so also under the tab bar: move the views below it.
+    private func makeRoomForTabBar() {
+        guard let window else { return }
+        let covered = canvas.bounds.height - canvas.convert(window.contentLayoutRect, from: nil).height
+        // without tabs both are equal (`tabGroup.isTabBarVisible` is no help: it can still be false at this point)
+        canvas.tabBarHeight = max(0, covered - canvas.transportHeight)
     }
 
     private func applyPrefs() {

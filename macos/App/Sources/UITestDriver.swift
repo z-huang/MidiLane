@@ -119,7 +119,7 @@ final class UITestDriver {
 
     // MARK: geometry of the default layout
 
-    var top: CGFloat { canvas.transportHeight + 1 }
+    var top: CGFloat { canvas.transportHeight + canvas.tabBarHeight + 1 }
     let ruler: CGFloat = 34, rowH: CGFloat = 72
     var headerW: CGFloat { canvas.arrangement?.headerWidth ?? 0 }
     func rowY(_ i: Int) -> CGFloat { top + ruler + rowH * CGFloat(i) }
