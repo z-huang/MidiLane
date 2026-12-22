@@ -99,7 +99,7 @@ the GPU and redraws a few per frame, rasterized off the main thread; the same te
 - Click a track (its header, or a clip) to open its piano roll; click it again, E, Esc or the close button hides it; drag
   its top edge to resize (double-click resets). The height is remembered.
 - Shortcuts: space, ↩ / Home, ← / → (⇧: 10 s), + / − / 0 / 1, Z (whole song ⇄ readable zoom), F (follow the playhead),
-  E / Esc (piano roll), M / S (⌥S: exclusive solo), ⌘1–3 layouts, ⌃⌘S sidebar, ⌥⌘M metronome. The letters work with
+  E / Esc (piano roll), M / S (⌥S: exclusive solo), ⌘1–3 layouts, ⌘B sidebar, ⌥⌘M metronome. The letters work with
   Chinese / Japanese input sources too.
 - Scrolling by hand during playback turns following off; F or the follow button turns it back on.
 - Follows the system appearance (or Settings → Appearance); track colors use the system color panel.

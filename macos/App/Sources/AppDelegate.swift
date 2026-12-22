@@ -98,7 +98,7 @@ enum MainMenu {
         main.addItem(submenu("View", layouts + [
             .separator(),
             item("Show Piano Roll Below Tracks", #selector(PlayerWindowController.toggleDetail(_:))),
-            item("Show Track Sidebar", #selector(PlayerWindowController.toggleTrackSidebar(_:)), "s", [.command, .control]),
+            item("Show Track Sidebar", #selector(PlayerWindowController.toggleTrackSidebar(_:)), "b"),
             .separator(),
             item("Zoom In", #selector(PlayerWindowController.zoomInView(_:)), "+"),
             item("Zoom Out", #selector(PlayerWindowController.zoomOutView(_:)), "-"),
