@@ -54,4 +54,14 @@ final class MidiThumbnailTests: XCTestCase {
         XCTAssertEqual(img.width, 64)
         XCTAssertEqual(img.height, 48)
     }
+
+    /// Now Playing artwork: the system rounds it, so the picture itself must reach into the corners.
+    func testUnroundedPictureIsOpaqueInTheCorners() throws {
+        func cornerAlpha(rounded: Bool) throws -> CGFloat {
+            let img = try XCTUnwrap(MidiThumbnail.image(try song([(60, 0, 8)]), size: CGSize(width: 64, height: 64), scale: 1, rounded: rounded))
+            return try XCTUnwrap(NSBitmapImageRep(cgImage: img).colorAt(x: 63, y: 0)).alphaComponent
+        }
+        XCTAssertEqual(try cornerAlpha(rounded: false), 1)
+        XCTAssertLessThan(try cornerAlpha(rounded: true), 0.5)
+    }
 }

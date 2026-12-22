@@ -96,7 +96,8 @@ the GPU and redraws a few per frame, rasterized off the main thread; the same te
   Chinese / Japanese input sources too.
 - Scrolling by hand during playback turns following off; F or the follow button turns it back on.
 - Follows the system appearance (or Settings → Appearance); track colors use the system color panel.
-- Control Center / media keys drive the focused (or playing) window; only one window plays at a time.
+- Control Center / media keys drive the focused (or playing) window; only one window plays at a time. The artwork is a
+  square piano roll of the song's opening (`MidiThumbnail`), like the Finder icon.
 - Quick Look: the space-bar preview starts playing right away, like Finder does for audio files. Previews embedded in a
   Finder window (Get Info, column / gallery view, preview pane) stay silent until you press play and use the compact
   interface (`MidiLaneView.compact`: play, time and just the notes); they are told apart by width (under 600 pt).

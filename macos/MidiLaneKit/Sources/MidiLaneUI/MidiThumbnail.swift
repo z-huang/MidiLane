@@ -2,7 +2,8 @@ import AppKit
 import CoreGraphics
 import MidiLaneCore
 
-/// A small piano-roll picture of a song, for Finder icons (the Quick Look thumbnail extension) and `mlrender`.
+/// A small piano-roll picture of a song, for Finder icons (the Quick Look thumbnail extension), the Now Playing
+/// artwork and `mlrender`.
 /// Plain CoreGraphics, no views: a keyboard strip on the left and the notes of the first `maxDuration` seconds,
 /// colored like the piano roll. Drawn in y-up coordinates (a default CGContext / Quick Look's drawing context).
 public enum MidiThumbnail {
@@ -51,8 +52,9 @@ public enum MidiThumbnail {
     private static let blackKeys: Set<Int> = [1, 3, 6, 8, 10]
 
     /// Draws the picture filling `rect` of `ctx` (y up). A song without notes gets the empty roll.
-    public static func draw(_ song: MidiSong, in ctx: CGContext, rect: CGRect, theme: Theme = .dark) {
-        let radius = (min(rect.width, rect.height) * 0.07).rounded()
+    /// `rounded: false` fills the corners too (for places that round the picture themselves).
+    public static func draw(_ song: MidiSong, in ctx: CGContext, rect: CGRect, theme: Theme = .dark, rounded: Bool = true) {
+        let radius = rounded ? (min(rect.width, rect.height) * 0.07).rounded() : 0
         ctx.saveGState()
         defer { ctx.restoreGState() }
         ctx.addPath(CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil))
@@ -113,15 +115,15 @@ public enum MidiThumbnail {
         }
     }
 
-    /// The picture as a bitmap of `size` points at `scale` (for `mlrender` and tests).
-    public static func image(_ song: MidiSong, size: CGSize, scale: CGFloat = 2, theme: Theme = .dark) -> CGImage? {
+    /// The picture as a bitmap of `size` points at `scale` (for Now Playing, `mlrender` and tests).
+    public static func image(_ song: MidiSong, size: CGSize, scale: CGFloat = 2, theme: Theme = .dark, rounded: Bool = true) -> CGImage? {
         let pw = Int(size.width * scale), ph = Int(size.height * scale)
         guard pw > 0, ph > 0,
               let ctx = CGContext(data: nil, width: pw, height: ph, bitsPerComponent: 8, bytesPerRow: 0,
                                   space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         ctx.scaleBy(x: scale, y: scale)
-        draw(song, in: ctx, rect: CGRect(origin: .zero, size: size), theme: theme)
+        draw(song, in: ctx, rect: CGRect(origin: .zero, size: size), theme: theme, rounded: rounded)
         return ctx.makeImage()
     }
 }
