@@ -34,6 +34,7 @@ That's the whole setup. Soundfont, transport, zoom, mixer and theme all come wit
 - 🥁 **Your own beat grid.** Bars follow the MIDI tempo, or the beat and downbeat times you give it.
 - 💾 **Export.** Download the mix as WAV, MP3 or Opus, or download the MIDI file.
 - 🧩 **VS Code extension.** Open `.mid` files right in VS Code and play them, with the same tracks and piano roll. See [below](#vs-code-extension).
+- 🖥️ **macOS app.** A native MIDI player for the Mac, with Quick Look previews in Finder. See [below](#macos-app).
 - 🎨 **Make it yours.** Dark and light themes, track colors, about 90 options. Works with touch and the keyboard.
 
 ## Use it
@@ -74,6 +75,28 @@ code --install-extension midilane.vsix
 
 Settings and details: [vscode-extension/README.md](vscode-extension/README.md).
 
+## macOS app
+
+MidiLane is also a native Mac app (Swift and AppKit, no WebView) for opening and playing MIDI files. It has the same
+tracks, piano roll and falling notes, and a Swift port of the same synth, so it sounds like the web version. In Finder,
+press space on a MIDI file to preview and play it. It plays MIDI only, not audio tracks.
+
+![The macOS app playing a MIDI file: tracks with mute, solo, volume and pan, and a piano roll of the whole song below](docs/images/macos-app.png)
+
+It needs macOS 14 or later. Download the `.dmg` from [Releases](https://github.com/z-huang/MidiLane/releases) (look
+for "macOS app") and drag MidiLane to Applications. The app isn't notarized by Apple, so macOS blocks it the first
+time: open it once, then go to System Settings → Privacy & Security and click **Open Anyway**.
+
+Or build it from this repo with Xcode:
+
+```bash
+brew install xcodegen ffmpeg
+cd macos
+xcodegen generate
+open MidiLane.xcodeproj
+```
+
+Shortcuts and details: [macos/README.md](macos/README.md).
 
 ## Docs
 

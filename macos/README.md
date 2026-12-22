@@ -51,6 +51,15 @@ Profiling: `-autoplay YES` starts playing on open and `-zoom <factor>` opens zoo
 playhead). The opt-in soak test plays a file for a few seconds in the test runner:
 `ML_SOAK_BANK=<sf2> ML_SOAK_MID=<mid> swift test --package-path MidiLaneKit --filter PlayerSoakTests`.
 
+## Release
+
+`scripts/make-dmg.sh` builds the Release app (Apple silicon + Intel) and packs it into `build/MidiLane-<version>.dmg`.
+`.github/workflows/macos-app.yml` runs it on GitHub: a manual run uploads the `.dmg` as a workflow artifact, and a
+`macos-v<version>` tag (equal to `MARKETING_VERSION` in `project.yml`) also attaches it to a GitHub release.
+
+The app is ad-hoc signed and not notarized, so macOS blocks a downloaded copy the first time (System Settings →
+Privacy & Security → Open Anyway).
+
 ## Sound
 
 `MidiLaneSynth` is a SoundFont synthesizer in plain Swift, ported from [SpessaSynth](https://github.com/spessasus/spessasynth_core)

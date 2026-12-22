@@ -146,3 +146,4 @@ experiment results (model-generated MIDI) takes no UI work. Others should be abl
 | 2026-12-22 | macOS app: a window restored at launch shows the whole song (it could open zoomed in to the first second, with following and Z not working) |
 | 2026-12-22 | macOS app: zooming the falling notes (buttons, shortcuts) is animated; wheel and pinch stay direct |
 | 2026-12-22 | macOS app fixes: crash on corrupt GS SysEx; the audio engine stops when nothing sounds (it kept the Mac awake); reload only when the file's content changed, keeping zoom and track colors; Now Playing follows seek / stop / close; one Open panel on reopen; Settings follow the menus; falling notes show drums-only songs; VoiceOver support for the drawn controls; version and icon size; app test target (`macos/Tests`) |
+| 2026-12-22 | macOS app: `macos/scripts/make-dmg.sh` and a GitHub workflow (`macos-app.yml`, tag `macos-v*`) build a universal `.dmg`; README section with a screenshot |

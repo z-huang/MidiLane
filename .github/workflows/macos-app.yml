@@ -1,0 +1,71 @@
+# Builds the macOS app (macos/) and packs it into a .dmg.
+#
+# Release: bump MARKETING_VERSION in macos/project.yml, commit, then push a matching tag:
+#   git tag macos-v0.1.0 && git push origin macos-v0.1.0
+# The tag must equal the version. The .dmg is attached to a GitHub release for the tag.
+#
+# Manual run (Actions → "Build macOS app" → Run workflow): only uploads the .dmg as a workflow artifact.
+#
+# The app is ad-hoc signed and not notarized (that needs a paid Apple Developer account), so macOS blocks the first
+# launch of a downloaded copy until the user allows it; see "macOS app" in README.md.
+name: Build macOS app
+
+on:
+  push:
+    tags: ["macos-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-app-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read the version and check that the tag matches
+        id: version
+        run: |
+          version=$(sed -n 's/^ *MARKETING_VERSION: *"\(.*\)"$/\1/p' macos/project.yml)
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "macos-v${version}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match MARKETING_VERSION ${version} in macos/project.yml (expected macos-v${version})"
+            exit 1
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      # ffmpeg converts the bundled sound bank from SF3 to SF2
+      - run: brew install xcodegen ffmpeg
+      - run: macos/scripts/make-dmg.sh
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dmg
+          path: macos/build/MidiLane-${{ steps.version.outputs.version }}.dmg
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # GitHub release
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: dmg
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "MidiLane-${VERSION}.dmg" \
+            --title "macOS app ${VERSION}" --generate-notes --verify-tag
