@@ -17,14 +17,35 @@ const HEADER = { faderFill: true, stripColor: "light" } as const;
 function segment(id: string, attr: string, fn: (v: string) => void) {
   document.querySelectorAll<HTMLButtonElement>(`#${id} button`).forEach((b) => {
     b.onclick = () => {
-      document.querySelectorAll(`#${id} button`).forEach((x) => x.classList.toggle("on", x === b));
+      segmentShow(id, attr, b.dataset[attr]!);
       fn(b.dataset[attr]!);
     };
   });
 }
-/** Marks the button of `id` whose data-`attr` is `value` (for state changed elsewhere, e.g. the transport). */
+/** Marks the button of `id` whose data-`attr` is `value` (clicked, or changed elsewhere, e.g. in the transport). */
 function segmentShow(id: string, attr: string, value: string) {
-  document.querySelectorAll<HTMLButtonElement>(`#${id} button`).forEach((x) => x.classList.toggle("on", x.dataset[attr] === value));
+  slideMark([...document.querySelectorAll<HTMLElement>(`#${id} button`)], (x) => x.dataset[attr] === value);
+}
+/**
+ * Moves the `on` class to the item that matches. Its mark (the item's ::before: a button group's highlight, the
+ * sidebar's bar) slides over from the item that had it, along either axis.
+ */
+function slideMark(items: HTMLElement[], match: (el: HTMLElement) => boolean) {
+  const old = items.find((x) => x.classList.contains("on"));
+  const next = items.find(match);
+  if (old === next) return;
+  const box = (el: HTMLElement, dx = 0, dy = 0) => {
+    const { left, top, width, height } = getComputedStyle(el, "::before");
+    return { left: `${parseFloat(left) + dx}px`, top: `${parseFloat(top) + dy}px`, width, height };
+  };
+  // where the mark is now: part-way when a slide is still running
+  const from = old && next && box(old, old.offsetLeft - next.offsetLeft, old.offsetTop - next.offsetTop);
+  items.forEach((x) => x.classList.toggle("on", x === next));
+  if (!old || !next || !from || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  // one moving mark: drop a slide still running here, and the fade CSS plays when a mark comes or goes on its own
+  for (const el of [old, next])
+    for (const a of el.getAnimations({ subtree: true })) if ((a.effect as KeyframeEffect).pseudoElement === "::before") a.cancel();
+  next.animate([from, box(next)], { duration: 180, easing: "cubic-bezier(.2,.75,.25,1)", pseudoElement: "::before" });
 }
 const currentTheme = () => (document.documentElement.dataset.theme === "light" ? "light" : "dark");
 {
@@ -436,8 +457,8 @@ if (theme !== "dark") for (const ml of all) ml.setTheme(theme);
   const show = (idx: number) => {
     if (idx === current) return;
     current = idx;
+    slideMark(links, (a) => a === links[idx]);
     links.forEach((a, i) => {
-      a.classList.toggle("on", i === idx);
       if (i === idx) a.setAttribute("aria-current", "location");
       else a.removeAttribute("aria-current");
     });
