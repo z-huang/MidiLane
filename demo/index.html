@@ -286,9 +286,7 @@ createMidiLane("#player", {
   createMidiLane("#player", { midi: "song.mid", layout: "tracks" });
 &lt;/script&gt;</code></pre>
             <p class="step-note">
-              Pin an exact version as above: the CDN caches it for a year and it never changes under you. The chunks it
-              loads on demand (the audio processor, the MP3 encoder) come from the same folder on the CDN. Serve the page
-              over HTTP (any static host); <code>file://</code> pages cannot load ES modules.
+              Serve the page over HTTP (any static host); <code>file://</code> pages cannot load ES modules.
             </p>
           </li>
           <li>

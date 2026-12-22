@@ -33,7 +33,7 @@ That's the whole setup. Soundfont, transport, zoom, mixer and theme all come wit
 - 🔴 **Live generation.** Stream notes and audio in as your model produces them, and watch the tracks grow.
 - 🥁 **Your own beat grid.** Bars follow the MIDI tempo, or the beat and downbeat times you give it.
 - 💾 **Export.** Download the mix as WAV, MP3 or Opus, or download the MIDI file.
-- 🧩 **VS Code extension.** Open `.mid` files right in VS Code (or Cursor) and play them, with the same tracks and piano roll. See [below](#vs-code-extension).
+- 🧩 **VS Code extension.** Open `.mid` files right in VS Code and play them, with the same tracks and piano roll. See [below](#vs-code-extension).
 - 🎨 **Make it yours.** Dark and light themes, track colors, about 90 options. Works with touch and the keyboard.
 
 ## Use it
@@ -55,30 +55,15 @@ that serves npm packages (jsDelivr, unpkg); no install, no build step. The call 
 </script>
 ```
 
-Pin an exact version as above: the CDN caches it for a year and it never changes under you (`midilane@0.2` follows
-patch releases, cached for a week). The few chunks it loads on demand (the synthesizer, the MP3 encoder) come from the
-same folder on the CDN.
-
-To host it yourself instead, copy that folder (from `node_modules/midilane/dist/standalone`) next to your page and
-import `./midilane/midilane.standalone.js`.
-
 **Try it locally:** run `npm run dev` and open http://localhost:5173 for every layout, or `/playground.html` to drop in
 your own files and change options live.
 
 ## VS Code extension
 
-[`vscode-extension/`](vscode-extension) opens `.mid` / `.midi` / `.kar` / `.rmi` files in VS Code (and editors built on it,
-such as Cursor) as a MidiLane player:
-
-- Track rows with mute, solo, volume (with a level meter) and pan; click a track to open its piano roll below,
-  GarageBand style, and drag its top edge to resize it
-- Plays offline with the bundled GeneralUser GS soundfont, or your own (`midilane.soundFont`)
-- Follows the VS Code theme and reloads when the file changes on disk
-- Keyboard: Space play / pause, F follow the playhead, Z zoom in / whole song, E or Esc piano roll; hover a button for its shortcut
+MidiLane also comes as a VS Code extension for opening MIDI files, with the interface adapted to the editor.
 
 Install it from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=zionhuang.midilane) or
-[Open VSX](https://open-vsx.org/extension/zionhuang/midilane) (Cursor and other editors), or search for "MidiLane" in the
-Extensions view. To build it from this repo instead (VS Code: `code`, Cursor: `cursor`):
+[Open VSX](https://open-vsx.org/extension/zionhuang/midilane), or build it from this repo:
 
 ```bash
 cd vscode-extension
@@ -96,10 +81,6 @@ Settings and details: [vscode-extension/README.md](vscode-extension/README.md).
 - [Customization](docs/CUSTOMIZATION.md): recipes such as "color notes by velocity" or "a results page"
 - [Theming](docs/THEMING.md): colors, palettes, CSS variables
 
-License: MIT. Bundled third-party code (SpessaSynth, lamejs, …) keeps its own license: see
-[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). The default soundfont, GeneralUser GS, is loaded from a CDN (the VS Code
-extension bundles it) and has its own permissive license, also in that file.
-
 ## Credits
 
 Inspired by [midi-realplayer](https://github.com/vaclisinc/midi-realplayer), a MIDI player web component for music
@@ -107,3 +88,8 @@ research demo pages.
 
 Built on [SpessaSynth](https://github.com/spessasus/spessasynth_lib) (synth) and
 [GeneralUser GS](https://schristiancollins.com/generaluser.php) (default soundfont).
+
+## License
+
+[MIT](LICENSE). Third-party code and the default soundfont keep their own licenses: see
+[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
