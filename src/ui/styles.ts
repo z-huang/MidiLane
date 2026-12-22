@@ -18,7 +18,8 @@ const CSS = /* css */ `
 .ml-transport .ml-title{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1;padding-left:6px}
 .ml-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;min-width:30px;padding:0 8px;border:0;border-radius:var(--ml-radius);background:transparent;color:var(--ml-text);cursor:pointer;opacity:.85;transition:background .12s,opacity .12s}
 @media (hover:hover){.ml-btn:hover{background:var(--ml-hover);opacity:1}}
-.ml-btn.ml-on{color:var(--ml-accent);opacity:1}
+.ml-btn.ml-on{color:var(--ml-accent);background:color-mix(in srgb,var(--ml-accent) 16%,transparent);opacity:1}
+@media (hover:hover){.ml-btn.ml-on:hover{background:color-mix(in srgb,var(--ml-accent) 26%,transparent)}}
 .ml-btn-play{background:var(--ml-control);position:relative}
 .ml-btn-play.ml-buffering::after{content:"";position:absolute;top:2px;bottom:2px;left:50%;aspect-ratio:1;box-sizing:border-box;border-radius:50%;border:2px solid var(--ml-border);border-top-color:var(--ml-accent);transform:translateX(-50%);animation:ml-spin .8s linear infinite;pointer-events:none}
 @keyframes ml-spin{to{transform:translateX(-50%) rotate(360deg)}}

@@ -98,7 +98,8 @@ export const icons = {
   zoomComfort: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l2.5-2v11M16.5 9l2.5-2v11"/><path d="M12 10.5v.01M12 15.5v.01" stroke-width="2.6"/></svg>',
   // arrows out to both edges: the whole song fits the width (corner brackets read as "full screen")
   fit: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5v14M21 5v14"/><path d="M7 12h10M10 9l-3 3 3 3M14 9l3 3-3 3"/></svg>',
-  follow: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M5 9l-3 3 3 3M19 9l3 3-3 3"/></svg>',
+  // the playhead held between two arrows, the usual DAW sign for this (Logic Pro's Catch button)
+  follow: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 3h7v3L12 9.5 8.5 6z" fill="currentColor"/><path d="M12 9.5V21"/><path d="M3 10.5l4 4-4 4M21 10.5l-4 4 4 4"/></svg>',
   metronome: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3h5l4 18h-13z"/><path d="M12 16l5-9"/><path d="M7.2 14h9.6"/></svg>',
   sidebar: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>',
   more: '<svg viewBox="0 0 24 24" width="16" height="16"><circle cx="5.5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="18.5" cy="12" r="1.8" fill="currentColor"/></svg>',
