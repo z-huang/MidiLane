@@ -29,7 +29,8 @@ Change it at runtime with `ml.setTheme(...)` (or `view.setTheme(...)`).
 | `gridBar`, `gridBeat`, `gridSub` | Grid line colors (use alpha). |
 | `playhead` | Playhead line + marker. |
 | `rulerText` | Ruler numbers. |
-| `keyWhite`, `keyBlack`, `keyActive` | Piano keyboard. |
+| `keyWhite`, `keyBlack` | Piano keyboard. |
+| `keyActive` | A clicked piano key when no track is shown; otherwise it lights up in the track's color. |
 | `knob` | Volume fader knob (dark preset: a mid grey, so it doesn't outshine the track names; light: white). |
 | `mute`, `solo` | M / S "on" colors. |
 | `danger` | Error text in the transport status. |

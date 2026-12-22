@@ -416,9 +416,10 @@ export class PianoRollView extends BaseView {
       const y = ev.clientY - this.keysWrap.getBoundingClientRect().top;
       const pitch = this.yToPitch(y);
       if (pitch < 0 || pitch > 127) return;
-      const target = this.opts.focusTrackId ?? this.shown[0]?.id;
-      void this.player.previewNote(pitch, target);
-      this.flashKey = { pitch, until: performance.now() + 250 };
+      // the focused track's instrument (not when it is an audio track, or not shown: then the first shown one)
+      const track = this.shown.find((t) => t.id === this.opts.focusTrackId) ?? this.shown[0];
+      void this.player.previewNote(pitch, track?.id);
+      this.flashKey = { pitch, until: performance.now() + 250, track };
       this.drawFrame(this.player.currentTime);
       setTimeout(() => this.drawFrame(this.player.currentTime), 260);
     });
@@ -491,7 +492,8 @@ export class PianoRollView extends BaseView {
     this.opts.onSidebarResize?.(w);
   }
 
-  private flashKey: { pitch: number; until: number } | null = null;
+  /** A key just clicked, lit for a moment in the color of the track it sounds as. */
+  private flashKey: { pitch: number; until: number; track?: MidiTrackData } | null = null;
   private tipTimer?: ReturnType<typeof setTimeout>;
   private hideTooltip = () => {
     if (this.tooltipEl) this.tooltipEl.style.display = "none";
@@ -1324,7 +1326,8 @@ export class PianoRollView extends BaseView {
       }
       ctx.restore();
     }
-    if (this.flashKey && performance.now() < this.flashKey.until) activeKeys.set(this.flashKey.pitch, this.theme.keyActive);
+    const fk = this.flashKey;
+    if (fk && performance.now() < fk.until) activeKeys.set(fk.pitch, fk.track ? this.colorOf(fk.track).light : this.theme.keyActive);
     this.drawKeys(activeKeys, activePedals);
   }
 

@@ -5,7 +5,7 @@ import { PianoRollView, type PianoRollViewOptions } from "../../src/ui/pianoroll
 import { FallingNotesView } from "../../src/ui/fallingnotes";
 import { BaseView } from "../../src/ui/view";
 import { Viewport } from "../../src/ui/viewport";
-import { lightTheme } from "../../src/ui/theme";
+import { alpha, lightTheme } from "../../src/ui/theme";
 import { Player } from "../../src/core/player";
 import { GM_DRUM_NAMES, noteName } from "../../src/core/gm";
 import { CHAR_WIDTH, fakeContextOf } from "../support/fake-canvas";
@@ -739,6 +739,46 @@ describe("FallingNotesView", () => {
     expect(q(v, ".ml-legend").style.display).toBe("");
     v.update({ hideDrums: true });
     expect(q(v, ".ml-legend").style.display).toBe("none");
+  });
+});
+
+// It used to flash in the theme's `keyActive` blue, which looked like the first track's color.
+describe("a clicked key lights up in the color of the track it sounds as", () => {
+  const colors: Record<string, string> = { "midi-0": "#112233", "midi-1": "#445566" };
+  const press = async (v: BaseView, keys: string, x: number, y: number) => {
+    const heard = vi.spyOn(v["player"], "previewNote").mockResolvedValue();
+    const el = q(v, keys);
+    v["player"].seek(4); // the end: no note is sounding, so only the clicked key is lit
+    await frame();
+    const canvases = [...el.querySelectorAll("canvas")].map((c) => fakeContextOf(c));
+    canvases.forEach((c) => c.reset());
+    pointer(el, "pointerdown", { clientX: x, clientY: y });
+    pointer(el, "pointerup", { clientX: x, clientY: y });
+    return { track: heard.mock.calls[0]?.[1], used: canvases.flatMap((c) => c.calls.map((k) => k.fillStyle)) };
+  };
+  const trackColor = (t: { id: string }) => ({ base: "#000001", light: colors[t.id] });
+  const lit = (color: string) => alpha(color, 0.85); // how a lit key is painted
+
+  test("piano roll: the focused track, else the first shown", async () => {
+    const p = await loadedPlayer(twoLaneSong(), { bpm: 120 });
+    for (const [focusTrackId, id] of [["midi-1", "midi-1"], [null, "midi-0"], ["audio-0", "midi-0"]] as const) {
+      const v = await pianoRoll(p, { focusTrackId, trackColor, keyStyle: "piano" });
+      const r = await press(v, ".ml-pr-keys", 5, 100);
+      expect(r.track).toBe(id);
+      expect(r.used).toContain(lit(colors[id]));
+      expect(r.used).not.toContain(lit(colors[id === "midi-0" ? "midi-1" : "midi-0"]));
+      expect(r.used).not.toContain(lit(v.theme.keyActive));
+      vi.restoreAllMocks();
+    }
+  });
+
+  test("falling notes: the first shown track", async () => {
+    const p = await loadedPlayer(twoLaneSong(), { bpm: 120 });
+    const v = await mount((el) => new FallingNotesView(el, { player: p, trackColor }));
+    const r = await press(v, ".ml-fall-keys", 100, 40);
+    expect(r.track).toBe("midi-0");
+    expect(r.used).toContain(lit(colors["midi-0"]));
+    expect(r.used).not.toContain(lit(v.theme.keyActive));
   });
 });
 

@@ -645,7 +645,7 @@ Methods: `select(id | null)`, `setHeaderWidth(px)`, `selectedTrack`, `visibleTra
 | `keyLabels` | `"c" \| "all" \| "none"` | `"c"` | `"all"` on a drum track shows GM drum names. |
 | `keyStyle` | `"piano" \| "rows" \| "drums"` | `"drums"` while every shown track is a drum track, else `"piano"` (`"rows"` with `keyLabels: "all"`) | `"piano"` draws real keys: 7 equal-width white keys per octave, black keys on top. `"rows"` draws one strip per pitch row. `"drums"` draws no keys (drums have no pitch): a list of left-aligned GM drum names on the panel color, zebra rows matching the grid; a hit tints its row and lights a bar in the track color. |
 | `middleCOctave` | `number` | `4` | 60 = C4. Use 3 for Yamaha/Ableton naming. |
-| `previewOnKeyClick` | `boolean` | `true` | Click a key to hear it (touch: on tap, so swipes still scroll). |
+| `previewOnKeyClick` | `boolean` | `true` | Click a key to hear it with the focused (else first shown) track's instrument; it lights up in that track's color (touch: on tap, so swipes still scroll). |
 | `highlightActive` | `boolean` | `true` | Glow sounding notes and keys. |
 | `tooltip` | `boolean \| (note, track) => string(HTML)` | `true` | |
 | `sidebar` | `boolean` | `false` | Track sidebar left of the keyboard: one header per shown track (color, name, instrument, M/S, volume, pan), like the arrangement's header column. Click a header to focus its track (`focusTrackId`; click again to unfocus), hover to emphasize it (`legendHoverHighlight`). |
@@ -708,7 +708,7 @@ use the viewport's zoom; the fall speed is `lookahead`.
 | `middleCOctave` | `number` | `4` | |
 | `highlightActive` | `boolean` | `true` | Light up keys of sounding notes. |
 | `hitGlow` | `boolean` | `true` | Glow where notes land. |
-| `previewOnKeyClick` | `boolean` | `true` | Click a key to hear it (touch: on tap, so swipes still scroll). |
+| `previewOnKeyClick` | `boolean` | `true` | Click a key to hear it with the first shown track's instrument; it lights up in that track's color (touch: on tap, so swipes still scroll). |
 | `oneFingerScrub` | `boolean` | `false` | Touch: one finger dragging on the note area scrubs (the page can't be scrolled over it). Default: one finger scrolls the page, two fingers scrub. Pinch always changes the fall speed. |
 | `showLegend` | `boolean \| "auto"` | `"auto"` | Auto = when ≥2 tracks. Click = mute, alt-click = solo. |
 | `dimInaudible` | `boolean` | `true` | |

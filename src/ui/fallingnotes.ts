@@ -86,7 +86,8 @@ export class FallingNotesView extends BaseView {
   private areaH = 0;
   private kbH = 0;
   private width = 0;
-  private flashKey: { pitch: number; until: number } | null = null;
+  /** A key just clicked, lit for a moment in the color of the track it sounds as. */
+  private flashKey: { pitch: number; until: number; track?: MidiTrackData } | null = null;
 
   constructor(container: HTMLElement, options: FallingNotesViewOptions) {
     super(container, options);
@@ -139,8 +140,9 @@ export class FallingNotesView extends BaseView {
       const r = this.keysWrap.getBoundingClientRect();
       const pitch = this.hitKey(ev.clientX - r.left, ev.clientY - r.top);
       if (pitch < 0) return;
-      void this.player.previewNote(pitch, this.shown[0]?.id);
-      this.flashKey = { pitch, until: performance.now() + 250 };
+      const track = this.shown[0];
+      void this.player.previewNote(pitch, track?.id);
+      this.flashKey = { pitch, until: performance.now() + 250, track };
       this.drawFrame(this.player.currentTime);
       setTimeout(() => this.drawFrame(this.player.currentTime), 260);
     });
@@ -481,7 +483,8 @@ export class FallingNotesView extends BaseView {
     ctx.fillStyle = alpha(theme.playhead, 0.55);
     ctx.fillRect(0, height - 2, width, 2);
 
-    if (this.flashKey && performance.now() < this.flashKey.until) active.set(this.flashKey.pitch, theme.keyActive);
+    const fk = this.flashKey;
+    if (fk && performance.now() < fk.until) active.set(fk.pitch, fk.track ? this.colorOf(fk.track).light : theme.keyActive);
     this.drawKeys(active);
   }
 

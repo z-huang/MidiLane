@@ -48,7 +48,7 @@ export interface Theme {
   keyBlack: string;
   /** Volume fader knob. Dimmer than `keyWhite` in the dark preset, so it doesn't outshine the track names. */
   knob: string;
-  /** Pressed key overlay (during playback). */
+  /** A clicked piano key when no track is shown (otherwise it takes the track's color, like keys during playback). */
   keyActive: string;
   /** Muted button "on" color. */
   mute: string;
