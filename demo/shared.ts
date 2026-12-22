@@ -80,7 +80,7 @@ function crossFade(update: () => void, after: () => void): void {
   // new colors on their own clock, after the rest of the page: turn transitions off for the switch (style.css).
   const root = document.documentElement;
   root.classList.add("theme-switching");
-  const done = () => requestAnimationFrame(() => root.classList.remove("theme-switching"));
+  const done = (): void => void requestAnimationFrame(() => root.classList.remove("theme-switching"));
   if (!doc.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) {
     update();
     after();
