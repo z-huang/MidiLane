@@ -82,6 +82,12 @@ final class TimelineSurface: CanvasView {
     override func mouseMoved(with event: NSEvent) { onHover?(convert(event.locationInWindow, from: nil), event) }
     override func mouseExited(with event: NSEvent) { onHover?(nil, event) }
 
+    /// Whether a scroll event moves the time axis. Both axes scroll at once, but while the view follows the playhead a
+    /// mostly vertical swipe leaves the time alone: its sideways drift would turn following off.
+    static func scrollsTime(dx: CGFloat, dy: CGFloat, following: Bool) -> Bool {
+        dx != 0 && (!following || abs(dx) > abs(dy) * 0.5)
+    }
+
     override func scrollWheel(with e: NSEvent) {
         let vp = host.viewport
         let k: CGFloat = e.hasPreciseScrollingDeltas ? 1 : 16
@@ -97,11 +103,10 @@ final class TimelineSurface: CanvasView {
             _ = panY
             return
         }
-        if abs(dx) > abs(dy) * 0.5, dx != 0 {
+        if Self.scrollsTime(dx: dx, dy: dy, following: host.player.isPlaying && vp.follow != .off) {
             vp.scrollByHand(-Double(dx), playing: host.player.isPlaying)
-            return
         }
-        if let panY, dy != 0, panY(-dy) { return }
+        if let panY, dy == 0 || panY(-dy) { return }
         super.scrollWheel(with: e)
     }
 

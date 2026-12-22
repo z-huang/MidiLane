@@ -59,7 +59,7 @@ public final class ArrangementView: TimelineView {
 
     private let corner = CanvasView()
     private var ruler: TimelineSurface!
-    private let scroll = NSScrollView()
+    private let scroll = RowsScrollView()
     private let rowsView = FlippedView()
     private var rows: [Row] = []
     private let playhead = PlayheadLayer()
@@ -94,6 +94,7 @@ public final class ArrangementView: TimelineView {
         scroll.scrollerStyle = .overlay
         scroll.verticalScrollElasticity = .allowed
         scroll.horizontalScrollElasticity = .none
+        scroll.usesPredominantAxisScrolling = false
         scroll.documentView = rowsView
         scroll.contentView.postsBoundsChangedNotifications = true
         resizer.onDrag = { [weak self] phase, dx in self?.resizeDrag(phase, dx) }
@@ -479,6 +480,12 @@ public final class ArrangementView: TimelineView {
             }
         }
     }
+}
+
+/// The track list's scroll view. With responsive scrolling, AppKit's default, it takes over a gesture at its first
+/// vertical event, and the lanes, which scroll the time axis, don't get the rest of it.
+final class RowsScrollView: NSScrollView {
+    override class var isCompatibleWithResponsiveScrolling: Bool { false }
 }
 
 /// A flipped canvas used as a scroll view's document view.

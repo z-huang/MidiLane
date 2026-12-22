@@ -98,7 +98,7 @@ the GPU and redraws a few per frame, rasterized off the main thread; the same te
 
 ## Mac specifics
 
-- Trackpad: two-finger scroll pans, pinch zooms (falling notes: fall speed), two-finger double-tap toggles fit /
+- Trackpad: two-finger scroll pans in both directions at once, pinch zooms (falling notes: fall speed), two-finger double-tap toggles fit /
   readable zoom; ⌘ + scroll zooms; ⌥ + scroll on the piano roll changes the row height.
 - Look: `Theme.editorDark` / `editorLight`, the extension's theme with VS Code's default colors (one background for every
   surface). `Theme.dark` / `light` are the web presets (used by the Finder thumbnails).
@@ -110,7 +110,8 @@ the GPU and redraws a few per frame, rasterized off the main thread; the same te
 - Shortcuts: space, ↩ / Home, ← / → (⇧: 10 s), + / − / 0 / 1, Z (whole song ⇄ readable zoom), F (follow the playhead),
   E / Esc (piano roll), M / S (⌥S: exclusive solo), ⌘1–3 layouts, ⌘B sidebar, ⌥⌘M metronome. The letters work with
   Chinese / Japanese input sources too.
-- Scrolling by hand during playback turns following off; F or the follow button turns it back on.
+- Scrolling sideways by hand during playback turns following off; F or the follow button turns it back on. While
+  following, a mostly vertical swipe scrolls only vertically, so its sideways drift doesn't turn it off.
 - Follows the system appearance (or Settings → Appearance); track colors use the system color panel.
 - Control Center / media keys drive the focused (or playing) window; only one window plays at a time. The artwork is a
   square piano roll of the song's opening (`MidiThumbnail`), like the Finder icon.
