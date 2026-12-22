@@ -41,6 +41,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         }
         subs.append(player.onPlayState.on { _ in NowPlaying.shared.update() })
         subs.append(player.onLoad.on { NowPlaying.shared.update() })
+        subs.append(player.onSeek.on { _ in NowPlaying.shared.update() })
     }
 
     required init?(coder: NSCoder) { fatalError() }

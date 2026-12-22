@@ -43,6 +43,8 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: MidiLane
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.music
         NSHumanReadableCopyright: "MidiLane"
         NSPrincipalClass: NSApplication
@@ -98,6 +100,8 @@ targets:
       path: QuickLook/Info.plist
       properties:
         CFBundleDisplayName: MidiLane Preview
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.quicklook.preview
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PreviewViewController
@@ -128,9 +132,30 @@ targets:
       path: Thumbnail/Info.plist
       properties:
         CFBundleDisplayName: MidiLane Thumbnail
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.quicklook.thumbnail
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ThumbnailProvider
           NSExtensionAttributes:
             QLSupportedContentTypes: [public.midi-audio, com.midilane.kar, com.midilane.rmi]
             QLThumbnailMinimumDimension: 16
+  MidiLaneTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - Tests
+    dependencies:
+      - target: MidiLane # the test host: it has MidiLaneKit linked in
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.midilane.MidiLane.Tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  MidiLane:
+    build:
+      targets:
+        MidiLane: all
+        MidiLaneTests: [test]
+    test:
+      targets: [MidiLaneTests]

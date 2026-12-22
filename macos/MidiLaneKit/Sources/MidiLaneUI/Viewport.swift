@@ -78,10 +78,10 @@ public final class Viewport {
     public func timeToX(_ t: Double) -> Double { (t - scrollTime) * pxPerSecond }
     public func xToTime(_ x: Double) -> Double { scrollTime + x / pxPerSecond }
 
-    /// Set the timeline length and fit.
-    public func setDuration(_ d: Double) {
+    /// Set the timeline length and fit. `keepView`: stay at the zoom and scroll position, as far as the new length allows.
+    public func setDuration(_ d: Double, keepView: Bool = false) {
         duration = d
-        fit(emit: false)
+        if keepView, !fitted, !animating, pxPerSecond > minPxPerSecond { clamp() } else { fit(emit: false) }
         onChange.emit()
     }
 

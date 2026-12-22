@@ -450,9 +450,11 @@ final class Synthesizer {
 
     // MARK: SysEx
 
-    /// A system exclusive message without its F0. `offset`: first channel of the track's MIDI port.
+    /// A system exclusive message without its F0. `offset`: first channel of the track's MIDI port. Ignored if it holds
+    /// anything but 7-bit data before the closing F7: the bytes are used as key and controller numbers.
     func sysEx(_ m: [UInt8], channelOffset offset: Int = 0) {
-        let b = m.map(Int.init)
+        let b = m.prefix { $0 != 0xF7 }.map(Int.init)
+        guard b.allSatisfy({ $0 < 0x80 }) else { return }
         func at(_ i: Int) -> Int { i < b.count ? b[i] : 0 }
         guard b.count >= 4 else { return }
         switch b[0] {
@@ -608,7 +610,7 @@ final class Synthesizer {
         case 0x1C: if data == 0 { c.randomPan = true } else { control(c, 10, data) }
         case 0x2A: c.fineTune = Double((data << 7 | at(8)) - 8192) / 81.92
         case 0x40: // scale tuning, C…B
-            for i in 0..<max(0, min(12, count - 9)) { c.octaveTuning[i] = Double(at(7 + i) - 64) }
+            for i in 0..<max(0, min(12, count - 8)) { c.octaveTuning[i] = Double(at(7 + i) - 64) }
         default:
             let target = [0x19: 7, 0x21: 93, 0x22: 91, 0x2C: 94, 0x30: 76, 0x31: 77, 0x32: 74, 0x33: 71, 0x34: 73, 0x35: 75, 0x36: 72, 0x37: 78][a3]
             if let target { control(c, target, data) }

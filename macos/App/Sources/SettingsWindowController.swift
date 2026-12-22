@@ -3,41 +3,43 @@ import MidiLaneUI
 
 /// Settings: appearance, default layout, clips, track splitting and the sound bank.
 final class SettingsWindowController: NSWindowController {
+    private let prefs: Preferences
+    private var observer: NSObjectProtocol?
     private let theme = NSPopUpButton()
-    private let layout = NSPopUpButton()
-    private let clips = NSPopUpButton()
+    let layout = NSPopUpButton()
+    let clips = NSPopUpButton()
     private let split = NSPopUpButton()
     private let bank = NSPopUpButton()
     private let bankPath = NSTextField(labelWithString: "")
 
-    init() {
+    init(prefs: Preferences = .shared) {
+        self.prefs = prefs
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 240), styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.title = "Settings"
         super.init(window: window)
         build()
         window.center()
+        observer = NotificationCenter.default.addObserver(forName: Preferences.didChange, object: prefs, queue: .main) { [weak self] _ in self?.sync() }
+    }
+
+    deinit {
+        if let observer { NotificationCenter.default.removeObserver(observer) }
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
     private func build() {
-        let p = Preferences.shared
         theme.addItems(withTitles: ["Match System", "Dark", "Light"])
-        theme.selectItem(at: ThemeMode.allCases.firstIndex(of: p.themeMode) ?? 0)
         layout.addItems(withTitles: CanvasLayout.allCases.map(\.label))
-        layout.selectItem(at: CanvasLayout.allCases.firstIndex(of: p.layout) ?? 0)
         clips.addItems(withTitles: ["Split at silences", "One per track", "Whole song", "None"])
-        clips.selectItem(at: ClipMode.allCases.firstIndex(of: p.clipMode) ?? 0)
         split.addItems(withTitles: ["Automatic", "By track", "By channel", "By track and channel"])
-        split.selectItem(at: ["auto", "track", "channel", "trackChannel"].firstIndex(of: p.splitMode.rawValue) ?? 0)
         bank.addItems(withTitles: ["GeneralUser GS (bundled)", "Custom SF2…"])
-        bank.selectItem(at: Preferences.Bank.allCases.firstIndex(of: p.bank) ?? 0)
         if Preferences.bundledBankURL == nil { bank.item(at: 0)?.isEnabled = false }
         bank.autoenablesItems = false
         bankPath.textColor = .secondaryLabelColor
         bankPath.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         bankPath.lineBreakMode = .byTruncatingMiddle
-        updateBankPath()
+        sync()
         for (b, s) in [(theme, #selector(themeChanged)), (layout, #selector(layoutChanged)), (clips, #selector(clipsChanged)),
                        (split, #selector(splitChanged)), (bank, #selector(bankChanged))] {
             b.target = self
@@ -69,19 +71,28 @@ final class SettingsWindowController: NSWindowController {
         window?.contentView = stack
     }
 
-    private func updateBankPath() {
-        let p = Preferences.shared
-        bankPath.stringValue = p.bank == .custom ? (p.customBankURL?.lastPathComponent ?? "No file chosen") : ""
-        bankPath.isHidden = p.bank != .custom
+    /// Show the current settings (the menus change some of them too).
+    private func sync() {
+        theme.selectItem(at: ThemeMode.allCases.firstIndex(of: prefs.themeMode) ?? 0)
+        layout.selectItem(at: CanvasLayout.allCases.firstIndex(of: prefs.layout) ?? 0)
+        clips.selectItem(at: ClipMode.allCases.firstIndex(of: prefs.clipMode) ?? 0)
+        split.selectItem(at: ["auto", "track", "channel", "trackChannel"].firstIndex(of: prefs.splitMode.rawValue) ?? 0)
+        bank.selectItem(at: Preferences.Bank.allCases.firstIndex(of: prefs.bank) ?? 0)
+        updateBankPath()
     }
 
-    @objc private func themeChanged() { Preferences.shared.themeMode = ThemeMode.allCases[theme.indexOfSelectedItem] }
-    @objc private func layoutChanged() { Preferences.shared.layout = CanvasLayout.allCases[layout.indexOfSelectedItem] }
-    @objc private func clipsChanged() { Preferences.shared.clipMode = ClipMode.allCases[clips.indexOfSelectedItem] }
+    private func updateBankPath() {
+        bankPath.stringValue = prefs.bank == .custom ? (prefs.customBankURL?.lastPathComponent ?? "No file chosen") : ""
+        bankPath.isHidden = prefs.bank != .custom
+    }
+
+    @objc private func themeChanged() { prefs.themeMode = ThemeMode.allCases[theme.indexOfSelectedItem] }
+    @objc private func layoutChanged() { prefs.layout = CanvasLayout.allCases[layout.indexOfSelectedItem] }
+    @objc private func clipsChanged() { prefs.clipMode = ClipMode.allCases[clips.indexOfSelectedItem] }
 
     @objc private func splitChanged() {
         let raw = ["auto", "track", "channel", "trackChannel"][split.indexOfSelectedItem]
-        Preferences.shared.splitMode = .init(rawValue: raw) ?? .auto
+        prefs.splitMode = .init(rawValue: raw) ?? .auto
     }
 
     @objc private func bankChanged() {
@@ -93,16 +104,16 @@ final class SettingsWindowController: NSWindowController {
             panel.beginSheetModal(for: window!) { [weak self] r in
                 guard let self else { return }
                 if r == .OK, let u = panel.url {
-                    Preferences.shared.customBankURL = u
-                    Preferences.shared.bank = .custom
+                    prefs.customBankURL = u
+                    prefs.bank = .custom
                 } else {
-                    self.bank.selectItem(at: Preferences.Bank.allCases.firstIndex(of: Preferences.shared.bank) ?? 0)
+                    self.bank.selectItem(at: Preferences.Bank.allCases.firstIndex(of: prefs.bank) ?? 0)
                 }
                 self.updateBankPath()
             }
             return
         }
-        Preferences.shared.bank = choice
+        prefs.bank = choice
         updateBankPath()
     }
 }

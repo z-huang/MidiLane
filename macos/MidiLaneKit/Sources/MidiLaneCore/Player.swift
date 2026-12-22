@@ -29,6 +29,8 @@ public final class Player {
     public let onPlayState = Signal<Bool>()
     /// Time updates: every frame while playing, and on seek / pause.
     public let onTime = Signal<Double>()
+    /// The position jumped: a seek, the end of a scrub (not every step of it), a reload.
+    public let onSeek = Signal<Double>()
     public let onMixer = Signal<Void>()
     /// A track color changed (track id).
     public let onTrackColor = Signal<String>()
@@ -128,15 +130,23 @@ public final class Player {
         prepare()
     }
 
-    /// Reload from new song data keeping position, play state and the mixer of tracks that still exist (file changed on disk).
+    /// True while `reload` emits `onLoad`: views keep their zoom and scroll.
+    public private(set) var isReloading = false
+
+    /// Reload from new song data keeping position, play state and the mixer and colors of tracks that still exist (file
+    /// changed on disk).
     public func reload(_ song: MidiSong, title: String? = nil) {
         let t = currentTime, wasPlaying = isPlaying
         let oldMixer = mixer
+        for t in tracks { if let c = t.color { song.tracks.first { $0.id == t.id }?.color = c } }
+        isReloading = true
         load(song, title: title)
+        isReloading = false
         for t in song.tracks { if let m = oldMixer[t.id] { mixer[t.id] = m } }
         position = min(t, duration)
         onMixer.emit()
         onTime.emit(position)
+        onSeek.emit(position)
         if wasPlaying { play() }
     }
 
@@ -218,6 +228,7 @@ public final class Player {
         let t = max(0, min(time, duration))
         if started { start(at: t) } else { position = t }
         onTime.emit(t)
+        if scrubDepth == 0 { onSeek.emit(t) }
     }
 
     /// Hold playback while the playhead is dragged (repeated seeks don't restart the synth); resumes in `endScrub`.
@@ -239,9 +250,12 @@ public final class Player {
     public func endScrub() {
         guard scrubDepth > 0 else { return }
         scrubDepth -= 1
-        guard scrubDepth == 0, scrubResume else { return }
-        scrubResume = false
-        play()
+        guard scrubDepth == 0 else { return }
+        if scrubResume {
+            scrubResume = false
+            play()
+        }
+        onSeek.emit(currentTime)
     }
 
     /// Advance the clock: call every display frame. Emits `onTime` while playing; stops at the end.
@@ -329,7 +343,7 @@ public final class Player {
             guard let self, let lane else { return }
             let ch = lane.channels.first ?? 0
             let program = self.started || lane.isDrum ? nil : lane.program
-            self.output.send { r in
+            self.output.send(wake: true) { r in
                 if let program { r.program(program, channel: ch) }
                 r.noteOn(pitch, velocity: velocity, channel: ch)
             }

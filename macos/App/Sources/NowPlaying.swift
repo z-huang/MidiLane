@@ -32,6 +32,13 @@ final class NowPlaying {
         update()
     }
 
+    /// The player's window closed.
+    func forget(_ p: Player) {
+        guard player === p else { return }
+        player = nil
+        update()
+    }
+
     private func register() {
         guard !registered else { return }
         registered = true
@@ -43,7 +50,6 @@ final class NowPlaying {
         c.changePlaybackPositionCommand.addTarget { [weak self] e in
             guard let e = e as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
             self?.player?.seek(e.positionTime)
-            self?.update()
             return .success
         }
         c.skipBackwardCommand.preferredIntervals = [5]

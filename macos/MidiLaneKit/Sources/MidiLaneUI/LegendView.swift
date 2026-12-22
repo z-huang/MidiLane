@@ -17,6 +17,7 @@ final class LegendView: NSView {
         var dot: CGRect
     }
     private var chips: [Chip] = []
+    private var controls = AccessibleControls()
     private var tracking: NSTrackingArea?
     private static let pad = (h: CGFloat(10), v: CGFloat(8))
     private static let chipH: CGFloat = 24
@@ -133,6 +134,28 @@ final class LegendView: NSView {
         }
         let m = player.mixerState(c.track.id)
         if e.modifierFlags.contains(.option) { player.setSolo(c.track.id, !m.solo) } else { player.setMuted(c.track.id, !m.muted) }
+    }
+}
+
+extension LegendView {
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .group }
+    override func accessibilityLabel() -> String? { "Tracks" }
+
+    override func accessibilityChildren() -> [Any]? {
+        controls.update(chips.flatMap { c -> [(String, AccessibleControl.Spec)] in
+            let t = c.track, m = player.mixerState(t.id)
+            var out: [(String, AccessibleControl.Spec)] = [
+                (t.id + " mute", .toggle("Mute \(t.name)", c.rect, on: m.muted) { [player] in player.setMuted(t.id, !m.muted) }),
+                (t.id + " solo", .toggle("Solo \(t.name)", c.rect, on: m.solo) { [player] in player.setSolo(t.id, !m.solo) }),
+            ]
+            if let onPickColor {
+                out.append((t.id + " color", .button("Color of \(t.name)", c.dot) { [weak self] in
+                    if let self { onPickColor(t, self, CGPoint(x: c.dot.midX, y: c.dot.midY)) }
+                }))
+            }
+            return out
+        }, in: self)
     }
 }
 

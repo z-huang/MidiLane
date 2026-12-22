@@ -284,7 +284,7 @@ final class TrackHeaderView: NSView {
         ctx.restoreGState()
         guard drag != nil else { return }
         // value bubble while dragging
-        let label = value == 0 ? "Center" : "\(abs(value))\(value < 0 ? "L" : "R")"
+        let label = Self.panText(pan)
         let f = theme.digitsFont(0.9)
         let w = ceil(Text.width(label, f)) + 12
         let b = CGRect(x: r.minX - 6 - w, y: c.y - 10, width: w, height: 20)
@@ -380,6 +380,49 @@ final class TrackHeaderView: NSView {
         case nil:
             onSelect?()
         }
+    }
+
+    // MARK: accessibility
+
+    private var controls = AccessibleControls()
+
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .group }
+    override func accessibilityLabel() -> String? { track.name }
+
+    override func accessibilityChildren() -> [Any]? {
+        let id = track.id, m = player.mixerState(id), name = track.name
+        var out: [(String, AccessibleControl.Spec)] = []
+        if let onSelect {
+            let label = name == track.instrumentName ? name : "\(name), \(track.instrumentName)"
+            out.append(("select", .toggle(label, subRect.isEmpty ? nameRect : nameRect.union(subRect), on: selected, help: "Select the track", onSelect)))
+        }
+        if let r = rects[.strip], let onPickColor {
+            out.append(("color", .button("Color of \(name)", r) { [weak self] in
+                if let self { onPickColor(self, CGPoint(x: r.midX, y: r.midY)) }
+            }))
+        }
+        if let r = rects[.mute] { out.append(("mute", .toggle("Mute \(name)", r, on: m.muted) { [player] in player.setMuted(id, !m.muted) })) }
+        if let r = rects[.solo] { out.append(("solo", .toggle("Solo \(name)", r, on: m.solo) { [player] in player.setSolo(id, !m.solo) })) }
+        if let r = rects[.fader] {
+            let range = faderRange, db = max(range.min, m.gainDb)
+            out.append(("volume", .init(role: .slider, label: "Volume of \(name)", rect: r, value: db,
+                                        valueText: db <= range.min ? "silent" : String(format: "%.1f dB", db), range: range.min...range.max,
+                                        step: { [player] d in
+                let to = min(range.max, db + d)
+                player.setGainDb(id, to <= range.min ? -.infinity : to)
+            })))
+        }
+        if let r = rects[.pan] {
+            out.append(("pan", .init(role: .slider, label: "Pan of \(name)", rect: r, value: m.pan, valueText: Self.panText(m.pan), range: -1...1,
+                                     step: { [player] d in player.setPan(id, ((m.pan * 8).rounded() + d) / 8) })))
+        }
+        return controls.update(out, in: self)
+    }
+
+    private static func panText(_ pan: Double) -> String {
+        let value = Int((pan * 64).rounded())
+        return value == 0 ? "Center" : "\(abs(value))\(value < 0 ? "L" : "R")"
     }
 
     /// Drag mapped to 0…1 (120 px for the full range; ⇧ = 5× finer; ⌥ = no detent / snapping). The pan knob also

@@ -174,6 +174,63 @@ final class PlayerEngineTests: XCTestCase {
         XCTAssertEqual(player.currentTime, t)
     }
 
+    /// Regression: the audio engine ran from the moment a file was open until it was closed, which kept the Mac awake.
+    func testEngineRunsOnlyWhileThereIsSound() throws {
+        let player = Player(soundBank: try TestBank.url())
+        player.output.idleTimeout = 0.3
+        player.load(try song())
+        XCTAssertTrue(waitUntil { player.statusText.isEmpty })
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        XCTAssertNil(player.output.engine, "opening a file doesn't start it")
+        player.play()
+        XCTAssertTrue(waitUntil({ player.currentTime > 0.05 || player.statusText.hasPrefix("Audio error") }))
+        if player.statusText.hasPrefix("Audio error") { throw XCTSkip("no audio output: \(player.statusText)") }
+        XCTAssertNotNil(player.output.engine)
+        player.pause()
+        let t = player.currentTime
+        XCTAssertTrue(waitUntil({ player.output.engine == nil }), "stops after the tails")
+        player.play()
+        XCTAssertTrue(waitUntil({ player.currentTime > t + 0.05 }), "and starts again")
+        player.pause()
+        XCTAssertTrue(waitUntil({ player.output.engine == nil }))
+        player.previewNote(60, trackId: nil)
+        XCTAssertNotNil(player.output.engine, "a clicked key sounds too")
+    }
+
+    /// Regression: seeks and stops didn't reach Control Center.
+    func testSeekSignal() throws {
+        let player = Player()
+        player.load(try song())
+        var seeks: [Double] = []
+        let sub = player.onSeek.on { seeks.append($0) }
+        defer { sub.cancel() }
+        player.seek(0.5)
+        player.stop()
+        XCTAssertEqual(seeks, [0.5, 0])
+        player.beginScrub()
+        player.seek(0.2)
+        player.seek(0.4)
+        XCTAssertEqual(seeks.count, 2, "not on every step of a drag")
+        player.endScrub()
+        XCTAssertEqual(seeks, [0.5, 0, 0.4])
+    }
+
+    /// Regression: a reload dropped the colors picked for the tracks.
+    func testReloadKeepsMixerColorsAndPosition() throws {
+        let player = Player()
+        player.load(try song())
+        let id = player.tracks[0].id
+        player.setTrackColor(id, .init(base: "#ff0000"))
+        player.setMuted(id, true)
+        player.seek(0.5)
+        player.reload(try song())
+        XCTAssertNotNil(player.tracks[0].color)
+        XCTAssertTrue(player.mixerState(id).muted)
+        XCTAssertEqual(player.currentTime, 0.5)
+        player.load(try song())
+        XCTAssertNil(player.tracks[0].color, "another song starts fresh")
+    }
+
     func testMissingSoundBankIsReported() throws {
         let player = Player(soundBank: URL(fileURLWithPath: "/nonexistent.sf2"))
         player.load(try song())

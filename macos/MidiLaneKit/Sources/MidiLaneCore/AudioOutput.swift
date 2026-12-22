@@ -14,6 +14,9 @@ final class AudioOutput {
     var onRestart: (() -> Void)?
     var onError: ((String) -> Void)?
 
+    /// The engine stops after this long without sound (seconds): a running one keeps the Mac from sleeping.
+    var idleTimeout = 5.0
+
     typealias Command = (SongRenderer) -> Void
 
     /// Shared with the audio thread, which only ever tries the lock: if the main thread holds it (for moments), changes
@@ -30,6 +33,8 @@ final class AudioOutput {
         var startsWanted = 0, startsDone = 0
         /// Song position of a buffer and the host time (seconds) it becomes audible.
         var clock: (song: Double, host: Double)?
+        /// The last buffer was silent and nothing plays.
+        var idle = false
         /// Channel peaks after the last buffer: left, right per channel.
         var peaks: UnsafeMutableBufferPointer<Float> = .allocate(capacity: 0)
         deinit { peaks.deallocate() }
@@ -40,13 +45,15 @@ final class AudioOutput {
     private let shared = Shared()
     private(set) var engine: AVAudioEngine?
     private var observer: NSObjectProtocol?
+    private var idleTimer: Timer?
+    private var idleSince: Double?
     private let queue = DispatchQueue(label: "midilane.engine", qos: .userInitiated)
 
     deinit { stop() }
 
     // MARK: main thread
 
-    /// Replace what plays (nil = nothing).
+    /// Replace what plays (nil = nothing). The engine starts with the first `start` or `send(_:wake:)`.
     func setRenderer(_ r: SongRenderer?) {
         shared.lock.withLockUnchecked {
             shared.renderer = r
@@ -58,13 +65,18 @@ final class AudioOutput {
             shared.clock = nil
             shared.startsDone = shared.startsWanted
         }
-        if r != nil { startEngine() }
         collect()
     }
 
-    /// Run `command` on the audio thread before the next buffer.
-    func send(_ command: @escaping Command) {
-        shared.lock.withLockUnchecked { if shared.renderer != nil { shared.commands.append(command) } }
+    /// Run `command` on the audio thread before the next buffer. `wake`: it makes sound, so start the engine if it is
+    /// stopped (otherwise the command waits for the next start).
+    func send(wake: Bool = false, _ command: @escaping Command) {
+        let loaded = shared.lock.withLockUnchecked { () -> Bool in
+            guard shared.renderer != nil else { return false }
+            shared.commands.append(command)
+            return true
+        }
+        if wake, loaded { startEngine() }
         collect()
     }
 
@@ -114,12 +126,16 @@ final class AudioOutput {
     func stop() {
         if let observer { NotificationCenter.default.removeObserver(observer) }
         observer = nil
+        idleTimer?.invalidate()
+        idleTimer = nil
         let old = engine
         engine = nil
         queue.async { old?.stop() }
     }
 
     private func startEngine() {
+        idleSince = nil
+        shared.lock.withLockUnchecked { shared.idle = false }
         guard engine == nil else { return }
         let engine = AVAudioEngine()
         self.engine = engine
@@ -133,6 +149,16 @@ final class AudioOutput {
             self.run(engine) { [weak self] in self?.onRestart?() }
         }
         run(engine) {}
+        let timer = Timer(timeInterval: min(1, idleTimeout / 4), repeats: true) { [weak self] _ in self?.stopIfIdle() }
+        RunLoop.main.add(timer, forMode: .common)
+        idleTimer = timer
+    }
+
+    private func stopIfIdle() {
+        guard shared.lock.withLockUnchecked({ shared.idle && shared.commands.isEmpty }) else { idleSince = nil; return }
+        let now = ProcessInfo.processInfo.systemUptime
+        guard let since = idleSince else { idleSince = now; return }
+        if now - since >= idleTimeout { stop() }
     }
 
     /// Starting talks to the audio server (~0.1 s): not on the main thread.
@@ -181,14 +207,17 @@ final class AudioOutput {
                 shared.clock = renderer.isPlaying ? (renderer.position, Double(timestamp.pointee.mHostTime) * hostSeconds) : nil
             }
             if let renderer = shared.current {
-                if !renderer.render(l, r, n) { isSilence.pointee = true }
+                let sounds = renderer.render(l, r, n)
+                if !sounds { isSilence.pointee = true }
                 shared.lock.withLockIfAvailableUnchecked {
+                    shared.idle = !sounds
                     if !shared.rendererChanged { renderer.peaks(into: shared.peaks) }
                 }
             } else {
                 l.update(repeating: 0, count: n)
                 r.update(repeating: 0, count: n)
                 isSilence.pointee = true
+                shared.lock.withLockIfAvailableUnchecked { shared.idle = true }
             }
             return noErr
         }

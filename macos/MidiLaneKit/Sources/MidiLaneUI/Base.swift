@@ -343,7 +343,7 @@ public class TimelineView: NSView {
 
     func handleLoad() {
         rebuild()
-        viewport.setDuration(contentEnd())
+        viewport.setDuration(contentEnd(), keepView: player.isReloading)
         needsLayout = true
         invalidate()
     }

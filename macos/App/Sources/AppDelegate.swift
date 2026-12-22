@@ -4,6 +4,8 @@ import MidiLaneUI
 @main
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settings: SettingsWindowController?
+    /// Shows the Open panel (replaced in tests).
+    var openPanel: () -> Void = { NSDocumentController.shared.openDocument(nil) }
 
     static func main() {
         let app = NSApplication.shared
@@ -20,14 +22,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// No untitled documents: show the Open panel when launched without a file.
     func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool {
         DispatchQueue.main.async {
-            if NSDocumentController.shared.documents.isEmpty { NSDocumentController.shared.openDocument(nil) }
+            if NSDocumentController.shared.documents.isEmpty { self.openPanel() }
         }
         return false
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !flag { NSDocumentController.shared.openDocument(nil) }
-        return true
+        guard !flag else { return true }
+        openPanel()
+        return false // true would make AppKit ask for an untitled document: a second panel
     }
 
     @objc func showSettings(_ sender: Any?) {

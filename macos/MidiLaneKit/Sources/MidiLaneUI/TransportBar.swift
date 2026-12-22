@@ -357,6 +357,48 @@ public final class TransportBar: NSView {
         needsDisplay = true
     }
 
+    // MARK: accessibility
+
+    private var controls = AccessibleControls()
+
+    override public func isAccessibilityElement() -> Bool { true }
+    override public func accessibilityRole() -> NSAccessibility.Role? { .toolbar }
+    override public func accessibilityLabel() -> String? { "Playback" }
+
+    override public func accessibilityChildren() -> [Any]? {
+        layoutSubtreeIfNeeded()
+        let t = player.currentTime
+        return controls.update(slots.compactMap { s in
+            spec(s, t).map { ("\(s.item) \(s.segment)", $0) }
+        }, in: self)
+    }
+
+    private func spec(_ s: Slot, _ t: Double) -> AccessibleControl.Spec? {
+        let press = { [weak self] in self?.activate(s) ?? () }
+        func button(_ label: String) -> AccessibleControl.Spec { .button(label, s.rect, help: tip(s.item), press) }
+        func toggle(_ label: String) -> AccessibleControl.Spec { .toggle(label, s.rect, on: isOn(s.item), help: tip(s.item), press) }
+        switch s.item {
+        case .play: return button(player.isPlaying ? "Pause" : "Play")
+        case .stop: return button("Stop")
+        case .rewind: return button("Back to start")
+        case .follow: return toggle("Follow playhead")
+        case .zoomToggle: return button(shownFitted ? "Zoom in around the playhead" : "Show the whole song")
+        case .fit: return button("Zoom to fit")
+        case .zoomComfort: return button("Readable zoom")
+        case .zoomIn: return button("Zoom in")
+        case .zoomOut: return button("Zoom out")
+        case .metronome: return toggle("Metronome")
+        case .sidebar: return toggle("Track sidebar")
+        case .layout: return .toggle(layoutNames[s.segment], s.rect, on: s.segment == selectedLayout, role: .radioButton, press)
+        case .time: return .text("Time", "\(formatTime(t)) of \(formatTime(player.duration))", s.rect)
+        case .position: return positionText(t).map { .text("Bar and beat", $0, s.rect) }
+        case .tempo: return tempoText(t).map { .text("Tempo", $0, s.rect) }
+        case .title: return .text("Song", title ?? player.title, s.rect)
+        case .status: return .text("Status", statusText, s.rect)
+        case .spacer: return nil
+        }
+    }
+
     private func activate(_ s: Slot) {
         let vp = viewport
         switch s.item {

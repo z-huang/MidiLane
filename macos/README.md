@@ -26,6 +26,12 @@ swift test                                           # parser / tempo map / lane
 .build/debug/mlrender ../../demo/public/media/band.mid out.png tracks+pianoroll 1200 700 6 dark
 ```
 
+App tests (documents, Now Playing, Settings, the bundle; run inside the app):
+
+```sh
+xcodebuild -project MidiLane.xcodeproj -scheme MidiLane -derivedDataPath build/dd test
+```
+
 `mlrender <file> <out.png> [tracks|tracks+pianoroll[:track]|pianoroll|falling] [width] [height] [time] [dark|light] [zoom] [compact]`
 renders a layout offscreen, for checking the look without launching the app (`tracks+pianoroll:2` = `tracks` with the
 third track selected and its roll open).
@@ -102,7 +108,11 @@ the GPU and redraws a few per frame, rasterized off the main thread; the same te
 - Quick Look: the space-bar preview starts playing right away, like Finder does for audio files. Previews embedded in a
   Finder window (Get Info, column / gallery view, preview pane) stay silent until you press play and use the compact
   interface (`MidiLaneView.compact`: play, time and just the notes); they are told apart by width (under 600 pt).
-- The file reloads when it changes on disk (keeping position and mixer).
+- The file reloads when its content changes on disk, keeping position, zoom, mixer and track colors.
+- The audio engine runs only while something sounds and stops a few seconds later, so an open window doesn't keep the
+  Mac awake.
+- VoiceOver: the hand-drawn controls (transport, track headers, legend) are described by `AccessibleControl`. The notes
+  themselves are not.
 - Settings → Sound bank: GeneralUser GS (bundled) or any SF2.
 
 ## Not ported (yet)

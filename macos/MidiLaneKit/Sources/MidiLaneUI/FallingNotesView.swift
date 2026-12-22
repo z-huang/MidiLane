@@ -3,7 +3,7 @@ import MidiLaneCore
 
 /// Visible keys of the falling-notes keyboard.
 public enum KeyRange: Equatable, Sendable {
-    /// The notes' range widened to whole octaves (C to C, at least 3 octaves).
+    /// The notes' range widened to whole octaves (C to C, at least 3 octaves). Drums count only when there is nothing else.
     case auto
     /// The 88 piano keys (A0–C8).
     case full
@@ -40,7 +40,7 @@ public final class FallingNotesView: TimelineView {
     public var onPickColor: ((MidiTrackData, NSView, NSPoint) -> Void)?
 
     private var shown: [MidiTrackData] = []
-    private var lo = 48, hi = 84
+    private(set) var lo = 48, hi = 84
     private var whiteW: CGFloat = 10
     private var blackW: CGFloat = 6
     private var keyX = [CGFloat](repeating: 0, count: 128)
@@ -134,7 +134,8 @@ public final class FallingNotesView: TimelineView {
         case .auto:
             l = 127
             h = 0
-            for t in shown where !t.notes.isEmpty && !t.isDrum {
+            let withNotes = shown.filter { !$0.notes.isEmpty }, melodic = withNotes.filter { !$0.isDrum }
+            for t in melodic.isEmpty ? withNotes : melodic {
                 l = min(l, t.pitchRange.lo)
                 h = max(h, t.pitchRange.hi)
             }

@@ -5,6 +5,8 @@ import MidiLaneUI
 /// A MIDI file opened for viewing / playback (viewer role: never saved).
 final class MidiDocument: NSDocument {
     private(set) var song: MidiSong?
+    /// What `song` was read from.
+    private var loadedData: Data?
     let player = Player(soundBank: Preferences.shared.soundBank)
 
     override class var autosavesInPlace: Bool { false }
@@ -16,6 +18,7 @@ final class MidiDocument: NSDocument {
         do {
             let s = try MidiSong(data: data, name: name, splitBy: Preferences.shared.splitMode)
             song = s
+            loadedData = data
             if windowControllers.isEmpty { player.load(s, title: name) } else { player.reload(s, title: name) }
         } catch {
             throw NSError(domain: NSCocoaErrorDomain, code: NSFileReadCorruptFileError, userInfo: [
@@ -40,18 +43,23 @@ final class MidiDocument: NSDocument {
         }
     }
 
-    /// Reload when the file changes on disk (e.g. re-exported from a DAW), keeping position and mixer.
+    /// Reload when the file changes on disk (e.g. re-exported from a DAW), keeping position, view, mixer and colors.
     override func presentedItemDidChange() {
         super.presentedItemDidChange()
-        DispatchQueue.main.async { [weak self] in
-            guard let self, let url = self.fileURL, let data = try? Data(contentsOf: url) else { return }
-            try? self.read(from: data, ofType: self.fileType ?? "public.midi-audio")
-            self.fileModificationDate = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-        }
+        DispatchQueue.main.async { [weak self] in self?.reloadIfChanged() }
+    }
+
+    /// The system also reports changes of attributes only (Finder tags, the "last opened" date set by opening it): those
+    /// must not interrupt playback.
+    func reloadIfChanged() {
+        guard let url = fileURL, let data = try? Data(contentsOf: url) else { return }
+        if data != loadedData { try? read(from: data, ofType: fileType ?? "public.midi-audio") }
+        fileModificationDate = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
     }
 
     override func close() {
         player.pause()
+        NowPlaying.shared.forget(player)
         super.close()
     }
 }

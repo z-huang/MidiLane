@@ -14,7 +14,9 @@ final class Preferences {
         case custom
     }
 
-    private let d = UserDefaults.standard
+    private let d: UserDefaults
+
+    init(defaults: UserDefaults = .standard) { d = defaults }
 
     private func set(_ value: Any?, _ key: String) {
         d.set(value, forKey: key)

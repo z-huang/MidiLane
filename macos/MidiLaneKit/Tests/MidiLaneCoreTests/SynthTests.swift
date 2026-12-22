@@ -228,6 +228,21 @@ final class SynthTests: XCTestCase {
         XCTAssertTrue(a.left.allSatisfy(\.isFinite) && a.right.allSatisfy(\.isFinite))
     }
 
+    /// Regression: a corrupt file with bytes above 127 in a GS drum message crashed the app (they index the drum keys).
+    func testSysExWithBytesAbove127IsIgnored() {
+        let bad: [[UInt8]] = [
+            [0x41, 0x10, 0x42, 0x12, 0x41, 0x01, 0xF7, 0x40, 0xF7],
+            [0x41, 0x10, 0x42, 0x12, 0x41, 0x02, 0x80, 0x40, 0xF7],
+            [0x41, 0x10, 0x42, 0x12, 0x40, 0x11, 0x19, 0xFF, 0xF7],
+            [0x43, 0x10, 0x4C, 0x08, 0x00, 0x0B, 0xFF, 0xF7],
+        ]
+        let gs: [UInt8] = [0x41, 0x10, 0x42, 0x12, 0x40, 0, 0x7F, 0, 0x41, 0xF7]
+        let events = [E(time: 0, kind: 0xF0, channel: 0, data: gs)] + bad.map { E(time: 0.01, kind: 0xF0, channel: 0, data: $0) } + [dry, on(0.02)]
+        let a = play(events, seconds: 0.4)
+        XCTAssertTrue(a.left.allSatisfy(\.isFinite))
+        XCTAssertGreaterThan(a.level(0.1, 0.4), 0.02)
+    }
+
     /// SMF → events: tracks merged in playing order, 16 channels per port, SysEx kept.
     func testSongEvents() throws {
         var b = SMFBuilder()

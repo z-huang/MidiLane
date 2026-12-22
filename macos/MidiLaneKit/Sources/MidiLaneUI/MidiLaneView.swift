@@ -581,6 +581,14 @@ final class CloseButton: NSView {
         ButtonTip.shared.press()
         onClick?()
     }
+
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .button }
+    override func accessibilityLabel() -> String? { "Close piano roll" }
+    override func accessibilityPerformPress() -> Bool {
+        onClick?()
+        return onClick != nil
+    }
 }
 
 /// A 1 px line (section borders).
