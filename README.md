@@ -76,13 +76,15 @@ such as Cursor) as a MidiLane player:
 - Follows the VS Code theme and reloads when the file changes on disk
 - Keyboard: Space play / pause, F follow the playhead, Z zoom in / whole song, E or Esc piano roll; hover a button for its shortcut
 
-Build and install it from this repo (VS Code: `code`, Cursor: `cursor`):
+Install it from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=zionhuang.midilane) or
+[Open VSX](https://open-vsx.org/extension/zionhuang/midilane) (Cursor and other editors), or search for "MidiLane" in the
+Extensions view. To build it from this repo instead (VS Code: `code`, Cursor: `cursor`):
 
 ```bash
 cd vscode-extension
 npm install
-npm run package                                   # → midilane-0.1.0.vsix
-code --install-extension midilane-0.1.0.vsix
+npm run package -- -o midilane.vsix
+code --install-extension midilane.vsix
 ```
 
 Settings and details: [vscode-extension/README.md](vscode-extension/README.md).
