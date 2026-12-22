@@ -6,13 +6,28 @@ export type SyncTarget = Player | { readonly player: Player };
 
 const playerOf = (t: SyncTarget): Player => ("player" in t ? t.player : t);
 
+/** Options of {@link syncTime} / {@link TimeSync}. */
+export interface TimeSyncOptions {
+  /**
+   * Seeking a member while another one plays (a click or drag on its timeline, its keys, `seek()`) hands playback
+   * over to it: the playing one pauses and follows, and the sought one plays from there (after a drag: from the drop
+   * position). Useful when the members are shown side by side and the one you click on is the one you want to hear.
+   * {@link Player.stop} on a paused member doesn't hand over. Default false (the playing member keeps playing).
+   */
+  handOverOnSeek?: boolean;
+}
+
+const isTarget = (x: unknown): x is SyncTarget => !!x && typeof x === "object" && ("player" in x || "seek" in x);
+
 /**
  * Keeps the playback position of several players in step (see {@link syncTime}).
  *
  * - Seeking any member seeks all of them.
  * - While one member plays, the paused members mirror its clock: their playheads, transports and views move along
  *   (views follow and glow sounding notes, see {@link Player.following}).
- * - Scrubbing (dragging the playhead of) any member holds the playing one silent until the drag ends.
+ * - Scrubbing (dragging the playhead of) any member holds the playing one silent until the drag ends; with
+ *   {@link TimeSyncOptions.handOverOnSeek} the scrubbed member plays from there instead.
+ * - With {@link TimeSyncOptions.handOverOnSeek}, seeking a paused member while another plays hands playback over.
  * - Pressing play on another member hands playback over at the current position: with the shared
  *   {@link AudioEngine} only one player sounds at a time, so the one that was playing pauses and follows.
  *
@@ -25,7 +40,7 @@ export class TimeSync {
   /** Members held by another member's scrub (released when it ends, or when either is removed). */
   private held = new Set<Player>();
 
-  constructor(targets: Iterable<SyncTarget> = []) {
+  constructor(targets: Iterable<SyncTarget> = [], private readonly opts: TimeSyncOptions = {}) {
     for (const t of targets) this.add(t);
   }
 
@@ -46,16 +61,23 @@ export class TimeSync {
       p.on("pause", () => {
         if (!this.leader()) this.relay(p, (q) => q.mirrorTime(p.currentTime, false));
       }),
-      p.on("seek", ({ time }) => this.relay(p, (q) => q.seek(time))),
+      p.on("seek", ({ time, stop }) => {
+        if (this.busy) return;
+        this.relay(p, (q) => q.seek(time));
+        if (!stop) this.handOver(p);
+      }),
       // a drag on one member holds the playing one too, so its seeks don't restart the sound on every move
       p.on("scrub", ({ active }) => {
         if (this.busy) return;
-        if (active) this.relay(p, (q) => {
-          if (this.held.has(q)) return;
-          this.held.add(q);
-          q.beginScrub();
-        });
-        else this.releaseHeld();
+        if (active) {
+          const leader = this.leader();
+          this.relay(p, (q) => {
+            if (this.held.has(q)) return;
+            this.held.add(q);
+            q.beginScrub();
+          });
+          this.handOver(p, leader);
+        } else this.releaseHeld();
       }),
     ]);
     if (ref && !p.playing) this.guard(() => p.mirrorTime(ref.currentTime, ref.playing));
@@ -82,6 +104,16 @@ export class TimeSync {
   leader(): Player | null {
     for (const p of this.subs.keys()) if (p.playing) return p;
     return null;
+  }
+
+  /**
+   * {@link TimeSyncOptions.handOverOnSeek}: `p` takes over from the playing member. During a scrub of `p` the held
+   * leader won't resume and `p` plays when the drag ends.
+   */
+  private handOver(p: Player, leader = this.leader()) {
+    if (!this.opts.handOverOnSeek || !leader || leader === p) return;
+    this.guard(() => leader.pause());
+    void p.play();
   }
 
   private releaseHeld() {
@@ -118,6 +150,8 @@ export class TimeSync {
  * sync.destroy();                   // unlink
  * ```
  */
-export function syncTime(...targets: SyncTarget[]): TimeSync {
-  return new TimeSync(targets);
+export function syncTime(...args: (SyncTarget | TimeSyncOptions)[]): TimeSync {
+  const last = args[args.length - 1];
+  const opts = last && !isTarget(last) ? (args.pop() as TimeSyncOptions) : {};
+  return new TimeSync(args as SyncTarget[], opts);
 }

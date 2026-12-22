@@ -121,6 +121,82 @@ describe("scrub", () => {
     expect(a.currentTime).toBeCloseTo(4.5, 2);
   });
 
+  // handOverOnSeek: in the A/B demo, clicking or dragging the time on one widget should make that one the one you hear.
+  test("handOverOnSeek: seeking a paused member hands playback over at the new position", async () => {
+    const { a, b } = await trio();
+    syncTime(a, b, { handOverOnSeek: true });
+    await a.play();
+    await advance(1);
+    b.seek(3); // a click on b's ruler
+    await flush(1);
+    expect(a.playing).toBe(false);
+    expect(b.playing).toBe(true);
+    await advance(0.5);
+    expect(b.currentTime).toBeCloseTo(3.5, 2);
+    expect(a.following).toBe(true);
+  });
+
+  test("handOverOnSeek: stop() on the paused member doesn't start it", async () => {
+    const { a, b } = await trio();
+    syncTime(a, b, { handOverOnSeek: true });
+    await a.play();
+    await advance(1);
+    b.stop();
+    await flush(1);
+    expect(b.playing).toBe(false);
+    expect(a.playing).toBe(true);
+  });
+
+  test("without handOverOnSeek, seeking a paused member keeps the playing one", async () => {
+    const { a, b } = await trio();
+    syncTime(a, b);
+    await a.play();
+    b.seek(3);
+    await flush(1);
+    expect(a.playing).toBe(true);
+    expect(b.playing).toBe(false);
+  });
+
+  test("handOverOnSeek: scrubbing a paused member makes it play from the drop position; the playing one follows", async () => {
+    const { a, b } = await trio();
+    syncTime(a, b, { handOverOnSeek: true });
+    await a.play();
+    await advance(1);
+    b.beginScrub();
+    expect(b.playing).toBe(true); // shows as playing during the drag already
+    expect(a.playing).toBe(false);
+    b.seek(4);
+    b.endScrub();
+    await flush(1);
+    expect(a.scrubbing).toBe(false);
+    expect(a.playing).toBe(false);
+    expect(b.playing).toBe(true);
+    await advance(0.5);
+    expect(b.currentTime).toBeCloseTo(4.5, 2);
+    expect(a.following).toBe(true);
+    expect(b.currentTime - a.currentTime).toBeLessThanOrEqual(FRAME);
+  });
+
+  test("handOverOnSeek: scrubbing the playing member keeps it playing; nothing paused starts", async () => {
+    const { a, b } = await trio();
+    syncTime(a, b, { handOverOnSeek: true });
+    await a.play();
+    a.beginScrub();
+    a.seek(2);
+    a.endScrub();
+    a.seek(1); // seeking the playing member: no hand-over either
+    await flush(1);
+    expect(a.playing).toBe(true);
+    expect(b.playing).toBe(false);
+
+    a.pause();
+    b.beginScrub(); // nothing plays: a plain scrub, nobody starts
+    b.endScrub();
+    await flush(1);
+    expect(a.playing).toBe(false);
+    expect(b.playing).toBe(false);
+  });
+
   test("removing the scrubbing member releases the held one", async () => {
     const { a, b } = await trio();
     const sync = syncTime(a, b);

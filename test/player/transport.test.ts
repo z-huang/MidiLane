@@ -133,7 +133,7 @@ describe("play / pause / currentTime", () => {
     const ev = record(player, "seek");
     player.stop();
     expect(player.currentTime).toBe(0);
-    expect(ev.map((e) => e.payload)).toEqual([{ time: 0 }]);
+    expect(ev.map((e) => e.payload)).toEqual([{ time: 0, stop: true }]);
   });
 });
 

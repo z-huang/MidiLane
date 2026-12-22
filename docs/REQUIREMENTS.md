@@ -35,7 +35,7 @@ experiment results (model-generated MIDI) takes no UI work. Others should be abl
 - ✅ Audio tracks played in sync with the synth (offset, gain, pan)
 - ✅ Play / pause / stop / seek / loop / playback rate
 - ✅ One shared engine for many widgets on a page; starting one pauses the others
-- ✅ **Time sync across widgets** (`syncTime`, `TimeSync`): seek one → all seek; while one plays the others' playheads and views follow (`player.following`); play another → hands over at the same position; shared zoom / scroll across widgets (`viewport` option); linked legend hover across piano rolls (`linkHighlight`, `onHighlightChange`; missing instrument fades the other view)
+- ✅ **Time sync across widgets** (`syncTime`, `TimeSync`): seek one → all seek; while one plays the others' playheads and views follow (`player.following`); play another → hands over at the same position (`handOverOnSeek`: seeking / scrubbing one hands over too); shared zoom / scroll across widgets (`viewport` option); linked legend hover across piano rolls (`linkHighlight`, `onHighlightChange`; missing instrument fades the other view)
 - ✅ Mute / solo (exclusive solo with alt) / gain (dB) / pan per track
 - ✅ **Level meters**: per track in the headers (audio post-fader; MIDI lanes from their synth channels, measured in the patched worklet) (`meter: "strip"` vertical stereo, default, or `"fader"` under the fader), master meter (`"meter"` transport item), post-fader, peak hold + clip mark; `player.getLevel(id?)`, `LevelMeter` for custom headers; theme `meterLow` / `meterMid` / `meterHigh`
 - ✅ Per-track trim (`trimDb`): hidden pre-fader gain for loudness normalisation; the fader still shows 0 dB

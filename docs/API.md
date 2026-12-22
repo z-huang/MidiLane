@@ -260,7 +260,7 @@ player.on("timeupdate", ({ time }) => …);
 |---|---|
 | `load` | `{ song, tracks }` |
 | `play`, `pause`, `ended` | – |
-| `seek` | `{ time }` |
+| `seek` | `{ time, stop? }` (`stop: true` for the rewind of `stop()`) |
 | `timeupdate` | `{ time }` (every animation frame while playing, and on seek) |
 | `scrub` | `{ active }` (a scrub started / ended, see `beginScrub`) |
 | `mixer` | `{ trackId, state }` |
@@ -466,7 +466,7 @@ interface AudioSource {
 
 ### Syncing several players
 
-`syncTime(...targets)` links the playback position of several `Player`s or `MidiLane` widgets, e.g. a generated
+`syncTime(...targets, options?)` links the playback position of several `Player`s or `MidiLane` widgets, e.g. a generated
 and a ground-truth MIDI shown one above the other. Returns a `TimeSync`.
 
 ```ts
@@ -480,6 +480,9 @@ const sync = syncTime(gen, gt);
 
 - **Seek** any member (click, drag, keys, `seek()`) → all members seek.
 - **Scrub** any member (dragging the playhead) → the playing member is held silent until the drag ends, then resumes.
+  With `handOverOnSeek`, the scrubbed member plays from the drop position instead and the other one follows.
+- **`handOverOnSeek`**: seeking a paused member while another one plays (click, drag, keys, `seek()`) hands
+  playback over to it. `stop()` on a paused member doesn't.
 - **Play** one → the paused members mirror its clock: their playheads, time displays and views move along
   (`player.following` is true; views follow and glow sounding notes).
 - **Play another** → playback hands over at the current position. With the shared `AudioEngine` only one player
@@ -489,6 +492,10 @@ const sync = syncTime(gen, gt);
 - `load()` still rewinds the loaded player to 0; the others keep their position until the next seek / play.
 - A newly added member jumps to the group's position.
 
+| option | default | description |
+|---|---|---|
+| `handOverOnSeek` | `false` | Seeking a member while another one plays (a click or drag on its timeline, its keys, `seek()`) hands playback over to it: the playing one pauses and follows; after a drag, it plays from the drop position. `stop()` on a paused member doesn't hand over. For members shown side by side, where the one you drag on is the one you want to hear. |
+
 | `TimeSync` member | description |
 |---|---|
 | `add(target)` | Link a `Player` or anything with a `player` (e.g. `MidiLane`). |
@@ -497,7 +504,7 @@ const sync = syncTime(gen, gt);
 | `leader(): Player \| null` | The member currently playing. |
 | `destroy()` | Unlink all. |
 
-`new TimeSync(targets?)` is the same as `syncTime(...targets)`.
+`new TimeSync(targets?, options?)` is the same as `syncTime(...targets, options?)`.
 
 #### Linked legend hover
 

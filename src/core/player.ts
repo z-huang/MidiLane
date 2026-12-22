@@ -190,8 +190,8 @@ export interface PlayerEvents {
   load: { song: MidiSong | null; tracks: Track[] };
   play: void;
   pause: void;
-  /** User seek or programmatic `seek()`. */
-  seek: { time: number };
+  /** User seek or programmatic `seek()`. `stop` is true for the rewind of {@link Player.stop}. */
+  seek: { time: number; stop?: true };
   /** A scrub started (`active: true`) or ended ({@link Player.beginScrub} / {@link Player.endScrub}). */
   scrub: { active: boolean };
   /** Fired every animation frame while playing. */
@@ -661,7 +661,7 @@ export class Player extends Emitter<PlayerEvents> implements EngineClient {
   /** Pause and rewind to 0. */
   stop(): void {
     this.pause();
-    this.seek(0);
+    this.seekTo(0, true);
   }
 
   /**
@@ -695,12 +695,16 @@ export class Player extends Emitter<PlayerEvents> implements EngineClient {
 
   /** Jump to a time in seconds. */
   seek(time: number): void {
+    this.seekTo(time, false);
+  }
+
+  private seekTo(time: number, stop: boolean): void {
     const t = Math.max(0, Math.min(time, this.duration));
     if (this._playing || this._buffering) this.startOrBuffer(t);
     else this.position = t;
     this.loader?.start();
     this.loader?.refocus();
-    this.emit("seek", { time: t });
+    this.emit("seek", stop ? { time: t, stop: true } : { time: t });
     this.emit("timeupdate", { time: t });
   }
 
