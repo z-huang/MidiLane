@@ -57,6 +57,12 @@ public final class MidiLaneView: NSView {
     public private(set) var sidebarShown = true
     /// Height of the transport row. Default 44.
     public var transportHeight: CGFloat = 44 { didSet { if transportHeight != oldValue { needsLayout = true } } }
+    /// For very small views (Finder's Get Info, preview column): a slim transport with play and time, and a piano roll
+    /// with only the notes. Default false.
+    public var compact = false { didSet { if compact != oldValue { applyCompact() } } }
+    public static let compactTransportHeight: CGFloat = 36
+    /// Transport items of the normal size, put back when `compact` ends.
+    private var fullItems: [TransportItem] = []
     /// The layout changed from the transport's switch.
     public var onLayoutChange: ((CanvasLayout) -> Void)?
 
@@ -143,6 +149,7 @@ public final class MidiLaneView: NSView {
         case .pianoRoll:
             let pr = makePianoRoll()
             pr.sidebar = sidebarShown
+            pr.notesOnly = compact
             pr.onSidebarToggle = { [weak self] v in self?.sidebarToggled(v) }
             content.addSubview(pr)
         case .tracks:
@@ -167,7 +174,8 @@ public final class MidiLaneView: NSView {
         }
         // the song may have been loaded before this view was made (a document reads its file first)
         if viewport.duration == 0, !player.tracks.isEmpty { viewport.setDuration((arrangement ?? pianoRoll)?.contentEnd() ?? player.duration) }
-        transport.items = transportItems
+        fullItems = transportItems
+        transport.items = compact ? Self.compactItems : fullItems
         transport.selectedLayout = CanvasLayout.allCases.firstIndex(of: layoutMode) ?? 0
         transport.onZoom = falling == nil ? nil : { [weak self] f in
             guard let fv = self?.falling else { return }
@@ -315,10 +323,21 @@ public final class MidiLaneView: NSView {
         }
     }
 
+    /// The status is kept for errors (it drops out first when there is no room).
+    private static let compactItems: [TransportItem] = [.play, .time, .status, .spacer, .zoomToggle]
+
+    private func applyCompact() {
+        if compact { fullItems = transport.items }
+        transport.items = compact ? Self.compactItems : fullItems
+        if layoutMode == .pianoRoll { pianoRoll?.notesOnly = compact }
+        needsLayout = true
+    }
+
     override public func layout() {
         super.layout()
         var top: CGFloat = 0
         if embedTransport {
+            let transportHeight = compact ? Self.compactTransportHeight : self.transportHeight
             transport.frame = CGRect(x: 0, y: 0, width: bounds.width, height: transportHeight)
             transportLine.frame = CGRect(x: 0, y: transportHeight, width: bounds.width, height: 1)
             top = transportHeight + 1

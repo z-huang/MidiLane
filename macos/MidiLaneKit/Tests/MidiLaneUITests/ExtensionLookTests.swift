@@ -32,6 +32,29 @@ final class ExtensionLookTests: XCTestCase {
                          characters: chars, charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code)!
     }
 
+    /// Finder's Get Info / preview column: the notes get the room, and the normal interface comes back when it grows.
+    func testCompactShowsOnlyTheNotes() throws {
+        let player = Player()
+        let v = MidiLaneView(player: player, layout: .pianoRoll)
+        v.setSidebar(false)
+        let items: [TransportItem] = [.play, .time, .layout]
+        v.transport.items = items
+        v.frame = CGRect(x: 0, y: 0, width: 203, height: 130)
+        player.load(try song([(0, [24, 100]), (1, [60])]))
+        v.layoutSubtreeIfNeeded()
+        let before = v.viewport.width
+        v.compact = true
+        v.layoutSubtreeIfNeeded()
+        XCTAssertEqual(v.viewport.width, 203, "no keyboard: the notes span the full width")
+        XCTAssertLessThan(before, 203)
+        XCTAssertEqual(v.transport.frame.height, MidiLaneView.compactTransportHeight)
+        XCTAssertFalse(v.transport.items.contains(.layout))
+        v.compact = false
+        v.layoutSubtreeIfNeeded()
+        XCTAssertEqual(v.viewport.width, before)
+        XCTAssertEqual(v.transport.items, items)
+    }
+
     func testRollOpensOnSelectAndCloses() throws {
         let v = try canvas()
         XCTAssertFalse(v.detailOpen)

@@ -26,7 +26,7 @@ swift test                                           # parser / tempo map / lane
 .build/debug/mlrender ../../demo/public/media/band.mid out.png tracks+pianoroll 1200 700 6 dark
 ```
 
-`mlrender <file> <out.png> [tracks|tracks+pianoroll[:track]|pianoroll|falling] [width] [height] [time] [dark|light] [zoom]`
+`mlrender <file> <out.png> [tracks|tracks+pianoroll[:track]|pianoroll|falling] [width] [height] [time] [dark|light] [zoom] [compact]`
 renders a layout offscreen, for checking the look without launching the app (`tracks+pianoroll:2` = `tracks` with the
 third track selected and its roll open).
 
@@ -97,6 +97,9 @@ the GPU and redraws a few per frame, rasterized off the main thread; the same te
 - Scrolling by hand during playback turns following off; F or the follow button turns it back on.
 - Follows the system appearance (or Settings → Appearance); track colors use the system color panel.
 - Control Center / media keys drive the focused (or playing) window; only one window plays at a time.
+- Quick Look: the space-bar preview starts playing right away, like Finder does for audio files. Previews embedded in a
+  Finder window (Get Info, column / gallery view, preview pane) stay silent until you press play and use the compact
+  interface (`MidiLaneView.compact`: play, time and just the notes); they are told apart by width (under 600 pt).
 - The file reloads when it changes on disk (keeping position and mixer).
 - Settings → Sound bank: GeneralUser GS (bundled) or any SF2.
 

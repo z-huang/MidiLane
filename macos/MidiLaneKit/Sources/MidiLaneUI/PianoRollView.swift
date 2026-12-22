@@ -26,6 +26,9 @@ public final class PianoRollView: TimelineView {
     public var legendHoverDim: CGFloat = 0.2
     public var legendHoverDuration = 0.2
     public var noteRadius: CGFloat = 2
+    /// Only the notes, for very small views: no ruler, keyboard or legend, and rows as thin as needed to show the
+    /// whole pitch range. Default false.
+    public var notesOnly = false { didSet { if notesOnly != oldValue { rebuild(); relayout() } } }
     /// Pedal strip below the notes (sustain / sostenuto / soft). Default false.
     public var showPedals = false { didSet { rebuild(); relayout() } }
     public var pedalHeight: CGFloat = 14
@@ -140,6 +143,7 @@ public final class PianoRollView: TimelineView {
     }
 
     private var kw: CGFloat {
+        if notesOnly { return 0 }
         guard let rows = packedRows else { return keyboardWidth }
         let f = theme.font(0.9)
         let w = rows.map { Text.width(rowLabel($0), f) }.max() ?? 0
@@ -184,7 +188,7 @@ public final class PianoRollView: TimelineView {
         needsLayout = true
     }
 
-    private var legendVisible: Bool { shown.count > 1 && !sidebar }
+    private var legendVisible: Bool { shown.count > 1 && !sidebar && !notesOnly }
 
     private func renderSidebar() {
         sbHeaders.forEach { $0.removeFromSuperview() }
@@ -285,7 +289,8 @@ public final class PianoRollView: TimelineView {
         super.layout()
         let W = bounds.width, H = bounds.height
         let sw = sidebarWidth
-        let rh = rulerHeight
+        let rh = notesOnly ? 0 : rulerHeight
+        let minNoteHeight = notesOnly ? 1 : self.minNoteHeight
         let kw = self.kw
         let w = max(0, W - sw - kw)
         viewport.reportWidth(self, Double(w))
@@ -331,6 +336,7 @@ public final class PianoRollView: TimelineView {
         playhead.line.color = theme.playhead
         resizer.accent = theme.accent
         resizer.edge = sw == 0
+        resizer.isHidden = notesOnly
         resizer.frame = sw == 0 ? CGRect(x: 0, y: 0, width: 8, height: rh + bodyH + ph) : CGRect(x: sw - 4, y: 0, width: 7, height: rh + bodyH + ph)
         resizer.toolTip = sw == 0 ? "Drag to show the track sidebar" : "Drag to resize (double-click to reset)"
         keys.needsDisplay = true

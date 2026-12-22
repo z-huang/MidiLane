@@ -6,7 +6,7 @@ import MidiLaneUI
 // Renders a MidiLane layout to PNG (visual checks without launching the app). "tracks+pianoroll" = "tracks" with a
 // track selected (index, default 0) and its piano roll open.
 // usage: mlrender audio <file.mid> <out.raw> <bank.sf2> [seconds]   (what the app plays: 48 kHz float, left then right)
-// usage: mlrender <file.mid> <out.png> [tracks|tracks+pianoroll[:track]|pianoroll|falling|thumbnail] [width] [height] [time] [dark|light] [zoom]
+// usage: mlrender <file.mid> <out.png> [tracks|tracks+pianoroll[:track]|pianoroll|falling|thumbnail] [width] [height] [time] [dark|light] [zoom] [compact]
 
 let args = CommandLine.arguments
 guard args.count >= 3 else {
@@ -60,6 +60,10 @@ do {
     let player = Player()
     let view = MidiLaneView(player: player, layout: layout)
     view.themeMode = themeMode
+    if args.count > 9, args[9] == "compact" {
+        view.setSidebar(false)
+        view.compact = true
+    }
     let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height), styleMask: [.borderless], backing: .buffered, defer: false)
     window.contentView = view
     player.load(song)
