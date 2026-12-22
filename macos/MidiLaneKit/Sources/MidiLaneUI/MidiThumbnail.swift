@@ -4,7 +4,7 @@ import MidiLaneCore
 
 /// A small piano-roll picture of a song, for Finder icons (the Quick Look thumbnail extension), the Now Playing
 /// artwork and `mlrender`.
-/// Plain CoreGraphics, no views: a keyboard strip on the left and the notes of the first `maxDuration` seconds,
+/// Plain CoreGraphics, no views: a keyboard strip on the left and the notes of the first seconds,
 /// colored like the piano roll. Drawn in y-up coordinates (a default CGContext / Quick Look's drawing context).
 public enum MidiThumbnail {
     /// Width / height of the picture.
@@ -25,20 +25,30 @@ public enum MidiThumbnail {
         public var hi: Int
     }
 
-    /// The window starts at the first note and lasts at most `maxDuration` seconds (a whole long song squeezed
-    /// into an icon is just a smear). The pitch range covers the notes in that window, padded, at least
-    /// `minPitchSpan` semitones so a one-note melody doesn't fill the icon with fat bars. Nil without notes.
-    public static func span(of song: MidiSong, maxDuration: Double = 40, minPitchSpan: Int = 24) -> Span? {
-        let notes = song.tracks.lazy.flatMap(\.notes)
+    /// Drums are left out when the song has anything else: their rows would only make the other notes smaller.
+    static func tracks(of song: MidiSong) -> [MidiTrackData] {
+        let pitched = song.tracks.filter { !$0.isDrum && !$0.notes.isEmpty }
+        return pitched.isEmpty ? song.tracks : pitched
+    }
+
+    /// The window starts at the first note and lasts at most `maxDuration` seconds, so that single notes can be told
+    /// apart in an icon. The pitch range covers the notes in that window, padded, at least `minPitchSpan` semitones (a
+    /// one-note melody shouldn't fill the icon with fat bars) and at most `maxPitchSpan`: of a wider range, the part
+    /// with the most notes. Nil without notes.
+    public static func span(of song: MidiSong, maxDuration: Double = 10, minPitchSpan: Int = 24, maxPitchSpan: Int = 36) -> Span? {
+        let notes = tracks(of: song).flatMap(\.notes)
         guard let first = notes.map(\.start).min() else { return nil }
         let end = min(first + maxDuration, max(notes.map(\.end).max() ?? first, first + 1))
-        var lo = 127, hi = 0
-        for n in notes where n.start < end {
-            lo = min(lo, n.pitch)
-            hi = max(hi, n.pitch)
+        var counts = [Int](repeating: 0, count: 128)
+        for n in notes where n.start < end { counts[min(127, max(0, n.pitch))] += 1 }
+        var lo = (counts.firstIndex { $0 > 0 } ?? 60) - 1
+        var hi = (counts.lastIndex { $0 > 0 } ?? 60) + 1
+        if hi - lo + 1 > maxPitchSpan {
+            func inside(_ from: Int) -> Int { (from..<from + maxPitchSpan).reduce(0) { $0 + (counts.indices.contains($1) ? counts[$1] : 0) } }
+            // the highest of equally good windows: the melody is on top
+            lo = (lo...(hi - maxPitchSpan + 1)).max { (inside($0), $0) < (inside($1), $1) } ?? lo
+            hi = lo + maxPitchSpan - 1
         }
-        lo -= 2
-        hi += 2
         if hi - lo + 1 < minPitchSpan {
             let extra = minPitchSpan - (hi - lo + 1)
             lo -= extra / 2
@@ -98,19 +108,25 @@ public enum MidiThumbnail {
         ctx.setFillColor(theme.border.cg)
         ctx.fill(CGRect(x: roll.minX - 0.5, y: rect.minY, width: 1, height: rect.height))
 
-        // Notes: track color (light variant on dark lanes), opacity a little by velocity, drums as short ticks.
+        // Notes: track color (light variant on dark lanes), opacity a little by velocity, drums as short ticks. In small
+        // icons they are thicker than their row, and a gap keeps repeated notes apart.
         let pad = max(1, roll.width * 0.015)
         let pps = (roll.width - 2 * pad) / CGFloat(span.end - span.start)
-        let gap = rowH >= 3 ? min(1, rowH * 0.15) : 0
-        for track in song.tracks {
+        let noteH = max(rowH * 0.9, rect.height * 0.045, 1)
+        let gap = min(1, rect.width * 0.006)
+        for track in tracks(of: song) {
             let color = theme.colorOf(track)
             let base = theme.isDark ? color.light : color.base
             for n in track.notes where n.start < span.end && n.end > span.start && (span.lo...span.hi).contains(n.pitch) {
                 let x = roll.minX + pad + CGFloat(n.start - span.start) * pps
-                var w = CGFloat(min(n.end, span.end) - max(n.start, span.start)) * pps
-                if track.isDrum { w = min(w, max(1.5, rowH)) }
-                ctx.setFillColor(base.alpha(0.55 + 0.45 * CGFloat(n.velocity) / 127).cg)
-                ctx.fill(CGRect(x: x, y: rowY(n.pitch) + gap / 2, width: max(1, w), height: max(1, rowH - gap)))
+                var w = CGFloat(min(n.end, span.end) - max(n.start, span.start)) * pps - gap
+                if track.isDrum { w = min(w, noteH) }
+                w = max(w, noteH * 0.6)
+                let r = min(w, noteH) * 0.25
+                ctx.setFillColor(base.alpha(0.75 + 0.25 * CGFloat(n.velocity) / 127).cg)
+                ctx.addPath(CGPath(roundedRect: CGRect(x: x, y: rowY(n.pitch) + (rowH - noteH) / 2, width: w, height: noteH),
+                                   cornerWidth: r, cornerHeight: r, transform: nil))
+                ctx.fillPath()
             }
         }
     }

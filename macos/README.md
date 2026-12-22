@@ -84,7 +84,7 @@ the GPU and redraws a few per frame, rasterized off the main thread; the same te
 | `MidiLaneKit/Sources/MidiLaneUI` | `Theme` (web tokens), `Viewport`, grid / ruler, `ArrangementView`, `PianoRollView`, `FallingNotesView`, `TransportBar`, `MidiLaneView` (layouts + shortcuts) |
 | `App/` | NSDocument viewer app: window with the transport in the titlebar row, menus, Settings, Now Playing |
 | `QuickLook/` | Quick Look preview extension (piano roll + transport); holds the sound bank, which the app reads from there |
-| `Thumbnail/` | Quick Look thumbnail extension: Finder icons as a small piano roll (`MidiThumbnail`; `mlrender <file> <out.png> thumbnail 256 256`) |
+| `Thumbnail/` | Quick Look thumbnail extension: Finder icons as a small piano roll of the first 10 seconds, without drums if there are other tracks (`MidiThumbnail`; `mlrender <file> <out.png> thumbnail 256 256`) |
 | `scripts/` | SF3 → SF2 converter, build phase that bundles the sound bank |
 
 ## Mac specifics

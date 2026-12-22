@@ -1,6 +1,6 @@
 import AppKit
 import MidiLaneCore
-import MidiLaneUI
+@testable import MidiLaneUI
 import XCTest
 
 final class MidiThumbnailTests: XCTestCase {
@@ -45,6 +45,24 @@ final class MidiThumbnailTests: XCTestCase {
         XCTAssertEqual(s.end - s.start, 40, accuracy: 1e-9)
         XCTAssertGreaterThanOrEqual(s.lo, 0)
         XCTAssertLessThanOrEqual(s.hi, 127)
+    }
+
+    /// Regression: 40 seconds and every pitch in one icon made the notes too small to see.
+    func testShowsFewEnoughNotesToSeeThem() throws {
+        // a low outlier, then a long melody
+        let s = try XCTUnwrap(MidiThumbnail.span(of: song([(24, 0, 1)] + (0..<100).map { (72 + $0 % 12, $0, 1) })))
+        XCTAssertLessThanOrEqual(s.end - s.start, 10)
+        XCTAssertLessThanOrEqual(s.hi - s.lo + 1, 36)
+        XCTAssertTrue((s.lo...s.hi).contains(72) && (s.lo...s.hi).contains(83))
+    }
+
+    func testLeavesOutDrumsUnlessTheyAreAlone() throws {
+        let media = URL(fileURLWithPath: #filePath).appendingPathComponent("../../../../../demo/public/media").standardizedFileURL
+        let band = try MidiSong(data: Data(contentsOf: media.appendingPathComponent("band.mid")), name: "band")
+        XCTAssertTrue(band.tracks.contains(where: \.isDrum))
+        XCTAssertFalse(MidiThumbnail.tracks(of: band).contains(where: \.isDrum))
+        let drums = try MidiSong(data: Data(contentsOf: media.appendingPathComponent("drums-groundtruth.mid")), name: "drums")
+        XCTAssertNotNil(MidiThumbnail.span(of: drums))
     }
 
     func testDrawsNotesAndAnEmptySongWithoutNotes() throws {
