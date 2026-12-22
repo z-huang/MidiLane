@@ -221,6 +221,9 @@ final class UITestDriver {
         }
         step("falling", wait: 0.6) { self.layoutSeg(.falling) }
         step("falling-play", wait: 1.5) { self.canvas.player.play() }
+        step("falling-zoom-out-midway", wait: 0.12) { self.canvas.zoom(1 / 2.5) }
+        step("falling-zoomed-out", wait: 0.6) {}
+        step("falling-zoomed-in", wait: 0.6) { self.canvas.zoom(2.5) }
         step("falling-pause") { self.canvas.player.pause() }
         step("narrow-falling", wait: 0.6) { self.resize(640, 460) }
         step("narrow-tracks", wait: 0.6) { self.layoutSeg(.tracks) }

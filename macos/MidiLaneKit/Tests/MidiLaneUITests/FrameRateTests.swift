@@ -118,4 +118,60 @@ final class FrameRateTests: XCTestCase {
         // a frame lasts 8.3 ms; other processes don't count here, unlike in the frame rate
         XCTAssertLessThan(work[work.count / 2], 3, "ms of main thread work per frame")
     }
+
+    /// Zooming the falling notes (buttons, + and -) glides like the timeline does.
+    func testFallingNotesZoomIsAnimated() throws {
+        let media = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../demo/public/media").standardized
+        let player = Player()
+        let view = MidiLaneView(player: player, layout: .falling)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1180, height: 720), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.alphaValue = 0.01
+        window.contentView = view
+        window.orderFront(nil)
+        defer { window.close() }
+        player.load(try MidiSong(data: Data(contentsOf: media.appendingPathComponent("band.mid"))))
+        player.seek(4)
+        let falling = try XCTUnwrap(view.falling)
+        func run(_ seconds: Double) { RunLoop.main.run(until: Date().addingTimeInterval(seconds)) }
+        run(0.5)
+
+        var seen: [Double] = [], cpu: [Double] = [], blank = 0.0
+        let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, .max) { _, _ in
+            blank = max(blank, falling.tiles.uncovered)
+            if seen.last != falling.lookahead {
+                seen.append(falling.lookahead)
+                cpu.append(Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1e6)
+            }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+        defer { CFRunLoopRemoveObserver(CFRunLoopGetMain(), observer, .commonModes) }
+        var work: [Double] = []
+        // two quick presses add up; the second one starts while the first still runs
+        for (factor, end) in [(1.5, 3 / 2.25), (1 / 1.5, 3), (1 / 1.5, 6.75), (1.5, 3)] {
+            seen = []
+            cpu = []
+            let from = falling.lookahead
+            view.zoom(factor)
+            run(0.05)
+            view.zoom(factor)
+            run(0.5)
+            XCTAssertEqual(falling.lookahead, end, accuracy: 1e-9)
+            XCTAssertGreaterThan(seen.count, 10, "steps between \(from) and \(end)")
+            XCTAssertEqual(seen, end < from ? seen.sorted(by: >) : seen.sorted(), "goes one way")
+            XCTAssertFalse(falling.tiles.isStale, "ends sharp")
+            work += zip(cpu.dropFirst(), cpu).map { $0 - $1 }
+        }
+        XCTAssertLessThan(blank, 0.01, "blank part of the view during the animation")
+        work.sort()
+        print("FALL frames \(work.count), main thread ms per frame: median \(work[work.count / 2]) p95 \(work[work.count * 95 / 100])")
+        XCTAssertLessThan(work[work.count / 2], 3, "ms of main thread work per frame")
+
+        view.zoom(1.5)
+        run(0.05)
+        falling.zoom(1.1) // wheel and pinch follow the hand and take over from a running animation
+        let now = falling.lookahead
+        run(0.3)
+        XCTAssertEqual(falling.lookahead, now)
+    }
 }

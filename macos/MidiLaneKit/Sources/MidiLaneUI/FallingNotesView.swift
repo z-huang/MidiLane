@@ -15,7 +15,17 @@ public enum KeyRange: Equatable, Sendable {
 /// ⌘ + wheel or pinch changes the fall speed (`lookahead`).
 public final class FallingNotesView: TimelineView {
     /// Seconds visible above the keyboard. Default 3.
-    public var lookahead = 3.0 { didSet { invalidate() } }
+    public var lookahead = 3.0 {
+        didSet {
+            if gliding { return drawFrame(lastTime) }
+            glide = nil
+            invalidate()
+        }
+    }
+    /// A running zoom animation: where it ends, and the lookahead a few frames from now.
+    private var glide: (to: Double, ahead: Double, sub: Subscription)?
+    /// `lookahead` is being set by the animation.
+    private var gliding = false
     public var keyRange = KeyRange.auto { didSet { rebuild(); relayout() } }
     /// Keyboard height; nil = auto (from the white-key width, 56–130 px).
     public var keyboardHeight: CGFloat?
@@ -80,8 +90,32 @@ public final class FallingNotesView: TimelineView {
     required init?(coder: NSCoder) { fatalError() }
 
     /// Multiply the fall speed (> 1 = fewer seconds visible).
-    public func zoom(_ factor: Double) {
-        lookahead = max(0.5, min(30, lookahead / factor))
+    public func zoom(_ factor: Double, animate: Bool = false) {
+        setLookahead((animate ? glide?.to : nil) ?? lookahead, dividedBy: factor, animate: animate)
+    }
+
+    /// Back to the default fall speed.
+    public func resetZoom(animate: Bool = false) { setLookahead(3, dividedBy: 1, animate: animate) }
+
+    private func setLookahead(_ base: Double, dividedBy factor: Double, animate: Bool) {
+        let to = max(0.5, min(30, base / factor)), length = viewport.zoomAnimation
+        guard animate, length > 0, window != nil else { return lookahead = to }
+        if to == glide?.to ?? lookahead { return }
+        let from = lookahead, t0 = now()
+        func value(at t: Double) -> Double {
+            let k = min(1, (t - t0) / length)
+            return k >= 1 ? to : from * pow(to / from, Viewport.ease(k))
+        }
+        let sub = FrameClock.shared.add { [weak self] in
+            guard let self else { return }
+            let t = now()
+            self.glide?.ahead = value(at: t + Viewport.glideLead)
+            self.gliding = true
+            self.lookahead = value(at: t)
+            self.gliding = false
+            if t - t0 >= length { self.glide = nil }
+        }
+        glide = (to, from, sub)
     }
 
     override func rebuild() {
@@ -197,7 +231,9 @@ public final class FallingNotesView: TimelineView {
         guard notesView != nil, areaH > 0, lookahead > 0 else { return }
         let height = areaH
         let pps = Double(height) / lookahead
-        tiles.place(start: time, pps: pps)
+        tiles.place(start: time, pps: pps, ahead: glide.map {
+            ZoomGlide(start: time, pps: Double(height) / $0.ahead, endPps: Double(height) / $0.to)
+        })
         func yOf(_ t: Double) -> CGFloat { height - CGFloat((t - time) * pps) }
         var next: [Int: RGBA] = [:]
         var list: [ChipLayer.Chip] = []

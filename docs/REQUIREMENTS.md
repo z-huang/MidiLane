@@ -144,3 +144,4 @@ experiment results (model-generated MIDI) takes no UI work. Others should be abl
 | 2026-12-22 | macOS app: closing the piano roll uncovers the tracks right away (the area stayed blank until the panel had slid out); the display link asks for the screen's full rate and follows the window to another screen, with a test that playback reaches 120 Hz |
 | 2026-12-22 | macOS app: the zoom animation (Z) runs at 120 Hz: tiles are stretched and redrawn a few per frame instead of all on every frame, and rasterized off the main thread in 8-bit color |
 | 2026-12-22 | macOS app: a window restored at launch shows the whole song (it could open zoomed in to the first second, with following and Z not working) |
+| 2026-12-22 | macOS app: zooming the falling notes (buttons, shortcuts) is animated; wheel and pinch stay direct |

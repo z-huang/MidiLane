@@ -171,7 +171,7 @@ public final class MidiLaneView: NSView {
         transport.selectedLayout = CanvasLayout.allCases.firstIndex(of: layoutMode) ?? 0
         transport.onZoom = falling == nil ? nil : { [weak self] f in
             guard let fv = self?.falling else { return }
-            if f > 0 { fv.zoom(f) } else { fv.lookahead = 3 }
+            if f > 0 { fv.zoom(f, animate: true) } else { fv.resetZoom(animate: true) }
         }
         applyThemeToViews()
         needsLayout = true
@@ -469,7 +469,7 @@ public final class MidiLaneView: NSView {
     }
 
     public func zoom(_ f: Double) {
-        if let falling { falling.zoom(f) } else { viewport.zoom(f, animate: true) }
+        if let falling { falling.zoom(f, animate: true) } else { viewport.zoom(f, animate: true) }
     }
 
     public func zoomFit() { if falling == nil { viewport.fit(animate: true) } }

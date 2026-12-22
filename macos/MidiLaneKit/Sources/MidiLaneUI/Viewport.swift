@@ -96,7 +96,9 @@ public final class Viewport {
     /// While a zoom animation emits `onChange`: the view a few frames from now (at the end: the final one). Views then
     /// stretch what they have drawn instead of redrawing it all.
     private(set) var glideAhead: ZoomGlide?
-    private static let glideLead = 0.04
+    static let glideLead = 0.04
+    /// Cubic ease in-out of zoom animations.
+    static func ease(_ k: Double) -> Double { k < 0.5 ? 4 * k * k * k : 1 - pow(-2 * k + 2, 3) / 2 }
 
     public var animating: Bool { tween != nil }
 
@@ -191,7 +193,7 @@ public final class Viewport {
         func view(at t: Double) -> (start: Double, pps: Double) {
             let k = min(1, (t - t0) / ms)
             if k >= 1 { return (s1, p1) }
-            let e = k < 0.5 ? 4 * k * k * k : 1 - pow(-2 * k + 2, 3) / 2
+            let e = Self.ease(k)
             let v = v0 * pow(v1 / v0, e)
             return (pan ? s0 + (s1 - s0) * e : fx - ((fx - s0) * v) / v0, 1 / v)
         }
