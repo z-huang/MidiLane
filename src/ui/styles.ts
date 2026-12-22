@@ -214,7 +214,7 @@ const CSS = /* css */ `
 .ml-chip i{width:10px;height:10px;border-radius:50%;display:block}
 .ml-chip.ml-off{opacity:.4}
 .ml-chip.ml-soloed{border-color:var(--ml-solo)}
-.ml-chip.ml-hot{background:var(--ml-selected)}
+.ml-chip.ml-hot{background:color-mix(in srgb,var(--ml-accent) 22%,transparent)}
 .ml-tooltip{position:fixed;left:0;top:0;z-index:2147483000;pointer-events:none;box-sizing:border-box;background:var(--ml-tooltip,rgba(10,10,10,.92));color:var(--ml-tooltip-text,#eee);padding:6px 8px;border-radius:var(--ml-radius);font-size:var(--ml-font-size-sm);line-height:1.45;white-space:nowrap;border:1px solid var(--ml-border,rgba(255,255,255,.08));box-shadow:0 4px 14px rgba(0,0,0,.3)}
 .ml-tooltip b{font-weight:600}
 .ml-btn-tip{display:flex;align-items:center;gap:8px;padding:4px 8px;line-height:16px}

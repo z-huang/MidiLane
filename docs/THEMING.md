@@ -20,7 +20,7 @@ Change it at runtime with `ml.setTheme(...)` (or `view.setTheme(...)`).
 | `panel` | Headers column, ruler, transport, legend. |
 | `lane` | Timeline background, piano-roll white-key rows. |
 | `laneAlt` | Piano-roll black-key rows. |
-| `selected` | Selected header, active segmented button, lit legend chip. The presets tint it toward `accent` so the selected track reads at a glance. |
+| `selected` | Selected header, active segmented button. The presets use a neutral step from `panel` (9% toward `text`). Lit legend chips and active transport toggles are tinted with `accent` instead. |
 | `hover` | Hover background of buttons, toggles, menu items (an overlay: use alpha). |
 | `control` | Resting fill of the play button, faders, pan, legend chips (an overlay: use alpha). |
 | `border` | Separators. |

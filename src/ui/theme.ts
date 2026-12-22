@@ -18,7 +18,7 @@ export interface Theme {
   lane: string;
   /** Alternate lane background (piano roll black-key rows). */
   laneAlt: string;
-  /** Selected header background, active segmented button, lit legend chip. Tinted toward `accent` so it reads at a glance. */
+  /** Selected header background, active segmented button. The presets use a neutral step from `panel` (9% toward `text`). */
   selected: string;
   /** Hover background of buttons, toggles and menu items (an overlay, use alpha). */
   hover: string;
@@ -127,7 +127,7 @@ export const darkTheme: Theme = {
   panel: "#1c1c1c",
   lane: "#181818",
   laneAlt: "#1d1d1d",
-  selected: "#2a2e37",
+  selected: "#2e2e2e",
   hover: "rgba(255,255,255,0.09)",
   control: "rgba(255,255,255,0.06)",
   border: "#2a2a2a",
@@ -165,7 +165,7 @@ export const lightTheme: Theme = {
   panel: "#ececea",
   lane: "#fafaf9",
   laneAlt: "#f1f1ef",
-  selected: "#d0d8ec",
+  selected: "#d9d9d8",
   hover: "rgba(0,0,0,0.07)",
   control: "rgba(0,0,0,0.05)",
   border: "#dcdcd8",
