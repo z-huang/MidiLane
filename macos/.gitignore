@@ -3,3 +3,4 @@ build-resources/
 .build/
 .swiftpm/
 MidiLane.xcodeproj/
+__pycache__/
