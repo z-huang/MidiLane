@@ -2,3 +2,11 @@ node_modules
 dist
 dist-demo
 .DS_Store
+
+# macOS app (macos/, mac branch): build output and the generated Xcode project
+macos/build/
+macos/build-resources/
+macos/*.xcodeproj/
+macos/**/.build/
+macos/**/.swiftpm/
+__pycache__/
