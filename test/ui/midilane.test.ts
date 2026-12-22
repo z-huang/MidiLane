@@ -333,6 +333,21 @@ describe("keyboard shortcuts", () => {
     expect(ml.player.currentTime).toBe(2);
   });
 
+  // Regression: after clicking a transport button with the mouse, the button kept the focus, so Enter clicked it again
+  // instead of rewinding.
+  test("a mouse click on a button leaves the focus on the widget, so Enter still rewinds", async () => {
+    const ml = await widget();
+    const btn = ml.root.querySelector<HTMLButtonElement>(".ml-btn")!;
+    pointer(btn, "pointerdown");
+    const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 });
+    btn.dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(true); // the browser doesn't move the focus to the button
+    expect(document.activeElement).toBe(ml.root);
+    ml.player.seek(2);
+    key(document.activeElement!, { key: "Enter" });
+    expect(ml.player.currentTime).toBe(0);
+  });
+
   test("+ / = / − zoom by 1.5, 0 fits, 1 zooms to a readable scale (387cac2)", async () => {
     const ml = await widget({ minDuration: 60 }); // fit ≈ 12 px/s, so the readable zoom (80) is closer
     const vp = ml.viewport;

@@ -441,6 +441,11 @@ export class MidiLane {
       this.player.on("tracks", () => this.arrangement && !this.arrangement.selectedTrack && onLoaded()),
       this.player.on("error", ({ error }) => (options.onError ?? ((e) => console.error("[midilane]", e)))(error)),
     );
+    // `.ml-playing` on the root while the player plays (a CSS hook, e.g. to outline the one you hear among several;
+    // no style of its own). A scrub holding playback keeps it.
+    const markPlaying = () => this.root.classList.toggle("ml-playing", this.player.playing);
+    markPlaying();
+    for (const ev of ["play", "pause", "scrub", "load"] as const) this.unsubs.push(this.player.on(ev, markPlaying));
 
     const hasSource = options.midi !== undefined || options.notes !== undefined || (options.audio?.length ?? 0) > 0;
     this.ready = hasSource
@@ -757,6 +762,12 @@ export class MidiLane {
     } else this.root.addEventListener("keydown", onKey);
     // clicking anywhere focuses the widget so shortcuts work
     this.root.addEventListener("pointerdown", () => this.root.focus({ preventScroll: true }));
+    // ...and a mouse click on a button (transport, M / S, …) doesn't move the focus to it: a focused button takes
+    // Enter (and Space) for itself, so after clicking e.g. Stop, Enter would click Stop again instead of rewinding.
+    // Keyboard users who tab to a button still get Enter = click.
+    this.root.addEventListener("mousedown", (ev) => {
+      if ((ev.target as Element).closest?.("button")) ev.preventDefault();
+    });
   }
 
   /** Change theme at runtime. */

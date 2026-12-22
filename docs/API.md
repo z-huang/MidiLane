@@ -167,7 +167,7 @@ line, and seeking is done with the wheel or the transport).
 
 | member | description |
 |---|---|
-| `root: HTMLElement` | The `.ml-root` element. |
+| `root: HTMLElement` | The `.ml-root` element. Has the class `ml-playing` while the player plays (a CSS hook, no style of its own). |
 | `player: Player` | The player. Subscribe to events here. |
 | `viewport: Viewport` | Shared zoom/scroll. |
 | `arrangement: ArrangementView \| null` | Present for `tracks*` layouts. |

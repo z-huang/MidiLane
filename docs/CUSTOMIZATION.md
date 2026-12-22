@@ -288,6 +288,17 @@ All DOM classes are prefixed `ml-` (`.ml-header`, `.ml-h-name`, `.ml-fader`, `.m
 .my-page .ml-root { border-radius: 0; border: 0; }
 ```
 
+### Outline the widget that is playing
+
+The widget's root has the class `ml-playing` while its player plays (also while a drag on the timeline holds the
+sound). It has no style of its own: use it to show which of several widgets you hear, e.g. with
+[`syncTime`](API.md#syncing-several-players) or a results page.
+
+```css
+.my-page .ml-root { transition: border-color .15s, outline-color .15s; outline: 1px solid transparent; }
+.my-page .ml-root.ml-playing { border-color: var(--ml-accent); outline-color: var(--ml-accent); }
+```
+
 ## Behaviour
 
 ### Results page with many examples (shared engine)
