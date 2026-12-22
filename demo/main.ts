@@ -1,6 +1,6 @@
-import { createMidiLane, formatTime, linkHighlight, Player, syncTime, type LayoutName, type MidiLane, type MidiLaneOptions } from "../src/index";
+import { createMidiLane, DEFAULT_TRANSPORT_ITEMS, formatTime, linkHighlight, Player, syncTime, type LayoutName, type MidiLane, type MidiLaneOptions } from "../src/index";
 import { GEN_BARS, GEN_BPM, GEN_SECONDS, generate } from "./generate";
-import { highlightAll } from "./highlight";
+import { highlight, highlightAll } from "./highlight";
 import { setupCodeBlocks } from "./codeblocks";
 import { setupDialog, setupEngine, setupThemeSwitch } from "./shared";
 import { installThrottle, type ThrottledRequest } from "./throttle";
@@ -12,74 +12,142 @@ const BAR3 = (2 * 4 * 60) / 112; // 2 bars at 112 BPM
 /** Track header look for every demo whose rows show the fader (72 px, the default): a filled fader, strip in the note color. */
 const HEADER = { faderFill: true, stripColor: "light" } as const;
 
-// 1 — multi-track MIDI + audio
-all.push(
-  createMidiLane("#demo-2", {
-    midi: "./media/band.mid",
-    title: "Band demo + stems",
-    audio: [
-      { src: "./media/vocal-take.wav", name: "Vocal take", offset: BAR3 },
-      { src: "./media/room-mic.wav", name: "Room mic", gainDb: -6 },
-    ],
-    layout: "tracks",
-    tracks: HEADER,
-  }),
-);
+// 1 — one player, four layouts: the widget is re-created around a Player we own, so switching layouts keeps
+// playing. Each song has its own Player (loaded on first use); switching songs pauses the other one.
+function segment(id: string, attr: string, fn: (v: string) => void) {
+  document.querySelectorAll<HTMLButtonElement>(`#${id} button`).forEach((b) => {
+    b.onclick = () => {
+      document.querySelectorAll(`#${id} button`).forEach((x) => x.classList.toggle("on", x === b));
+      fn(b.dataset[attr]!);
+    };
+  });
+}
+/** Marks the button of `id` whose data-`attr` is `value` (for state changed elsewhere, e.g. the transport). */
+function segmentShow(id: string, attr: string, value: string) {
+  document.querySelectorAll<HTMLButtonElement>(`#${id} button`).forEach((x) => x.classList.toggle("on", x.dataset[attr] === value));
+}
+const currentTheme = () => (document.documentElement.dataset.theme === "light" ? "light" : "dark");
+{
+  type Song = "band" | "piano";
+  const SONGS: Record<Song, { load: Parameters<Player["load"]>[0]; code: string }> = {
+    band: {
+      load: {
+        midi: "./media/band.mid",
+        title: "Band demo + stems",
+        audio: [
+          { src: "./media/vocal-take.wav", name: "Vocal take", offset: BAR3 },
+          { src: "./media/room-mic.wav", name: "Room mic", gainDb: -6 },
+        ],
+      },
+      code: `  midi: "media/band.mid",
+  audio: [
+    { src: "media/vocal-take.wav", name: "Vocal take", offset: 4.2857 }, // bar 3 @ 112 BPM
+    { src: "media/room-mic.wav", name: "Room mic", gainDb: -6 },
+  ],`,
+    },
+    piano: {
+      load: { midi: "./media/piano-generated.mid", title: "Model sample #042" },
+      code: `  midi: "media/piano-generated.mid",`,
+    },
+  };
+  const LAYOUTS: Record<string, { note: string; code: string }> = {
+    "tracks+pianoroll": {
+      note: "The reference layout: click a track to inspect it in the piano roll below, or pick “All tracks” for the stacked view. Both panes share zoom & scroll; drag the right edge of the track headers to resize them.",
+      code: `  layout: "tracks+pianoroll",
+  tracks: { maxHeight: 440 },  // track area scrolls past this; drag the header edge to resize`,
+    },
+    tracks: {
+      note: "One row per track: a mini piano roll inside each clip, drums as dots, audio stems as waveforms. Offsets place a stem anywhere on the timeline.",
+      code: `  layout: "tracks",
+  tracks: {
+    waveform: { style: "mirror" },
+    faderFill: true,       // the fader fills up to its knob
+    stripColor: "light",   // color strip in the note color
+  },`,
+    },
+    pianoroll: {
+      note: "All tracks on one piano roll, colored per track. Click a legend chip to mute, ⌥/alt-click to solo; hover notes for pitch / velocity / timing; click keys to audition; ⌥/alt + wheel changes key height. The bottom strip shows the sustain / soft pedals.",
+      code: `  layout: "pianoroll",
+  pianoRoll: { height: 360, velocityOpacity: true, showPedals: true },`,
+    },
+    falling: {
+      note: "Synthesia-style: notes fall onto a keyboard and light up the keys they hit (drum tracks are left out). Wheel to scrub, ⌘/ctrl + wheel or +/− for fall speed; on touch screens two-finger drag to scrub, pinch for fall speed.",
+      code: `  layout: "falling",
+  falling: { height: 420, lookahead: 3 },`,
+    },
+  };
+  const players = new Map<Song, Player>();
+  const playerOf = (song: Song) => {
+    let p = players.get(song);
+    if (!p) {
+      p = new Player({ engine });
+      void p.load(SONGS[song].load);
+      players.set(song, p);
+    }
+    return p;
+  };
+  const el = document.getElementById("demo-layouts")!;
+  const note = document.getElementById("lo-note")!;
+  const codeEl = document.getElementById("lo-code")!;
+  let layout: LayoutName = "tracks+pianoroll";
+  let song: Song = "band";
+  const make = () =>
+    createMidiLane(el, {
+      player: playerOf(song),
+      layout,
+      theme: currentTheme(),
+      // each layout's default transport without the zoom button (0 / 1 / Z still zoom)
+      transport:
+        layout === "falling" ? undefined
+        : layout === "pianoroll" ? DEFAULT_TRANSPORT_ITEMS.filter((i) => i !== "zoomToggle")
+        : ["play", "stop", "time"],
+      tracks: { ...HEADER, maxHeight: 440, waveform: { style: "mirror" } },
+      pianoRoll: { height: layout === "pianoroll" ? 360 : 260, velocityOpacity: true, showPedals: true },
+      falling: { height: 420, lookahead: 3 },
+    });
+  const describe = () => {
+    note.textContent = LAYOUTS[layout].note;
+    codeEl.innerHTML = highlight(`createMidiLane("#player", {\n${SONGS[song].code}\n${LAYOUTS[layout].code}\n});`);
+  };
+  let ml = make();
+  all.push(ml);
+  describe();
+  const rebuild = () => {
+    const i = all.indexOf(ml);
+    ml.destroy(); // the players are ours: playback goes on
+    ml = make();
+    all[i] = ml;
+    describe();
+  };
+  segment("lo-layout", "layout", (v) => {
+    layout = v as LayoutName;
+    rebuild();
+  });
+  segment("lo-song", "song", (v) => {
+    playerOf(song).pause();
+    song = v as Song;
+    rebuild();
+  });
+}
 
-// 2 — combined piano roll
-all.push(
-  createMidiLane("#demo-3", {
-    midi: "./media/piano-generated.mid",
-    title: "Model sample #042",
-    layout: "pianoroll",
-    pianoRoll: { height: 360, velocityOpacity: true, showPedals: true },
-  }),
-);
-
-// 3 — tracks + detail (reference screenshot layout)
-all.push(
-  createMidiLane("#demo-4", {
-    midi: "./media/band.mid",
-    title: "Band demo",
-    audio: [{ src: "./media/vocal-take.wav", name: "Vocal take", offset: BAR3 }],
-    layout: "tracks+pianoroll",
-    tracks: { ...HEADER, maxHeight: 440 }, // 72 px lanes: all six tracks without scrolling
-  }),
-);
-
-// 4 — falling notes (Synthesia style)
-all.push(
-  createMidiLane("#demo-falling", {
-    midi: "./media/piano-generated.mid",
-    title: "Model sample #042",
-    layout: "falling",
-    falling: { height: 420, lookahead: 3 },
-  }),
-);
-
-// 5 — live generation: a toy model streams notes into a player; the widget can be re-created in another
-// layout around the same player while it runs.
+// 2 — live generation: a toy model streams notes into a player.
 const genPlayer = new Player({ engine });
 const genEl = document.getElementById("demo-gen")!;
-let genLayout: LayoutName = "tracks+pianoroll";
 let genLengthKnown = false;
-const makeGen = () =>
-  createMidiLane(genEl, {
-    player: genPlayer,
-    layout: genLayout,
-    detailMode: "all",
-    theme: document.documentElement.dataset.theme === "light" ? "light" : "dark",
-    transport: ["play", "stop", "time", "position", "tempo", "spacer", "status", "follow", "fit", "zoomComfort", "download"],
-    tracks: { laneHeight: 44, emptyText: "No instruments yet: press Generate", emptyHeaderText: "" },
-    pianoRoll: { height: genLayout === "pianoroll" ? 380 : 260 },
-    falling: { height: 420, lookahead: 4 },
-  });
+const genMc = createMidiLane(genEl, {
+  player: genPlayer,
+  layout: "tracks+pianoroll",
+  detailMode: "all",
+  theme: currentTheme(),
+  transport: ["play", "stop", "time", "spacer", "status"],
+  tracks: { laneHeight: 44, emptyText: "No instruments yet: press Generate", emptyHeaderText: "" },
+  pianoRoll: { height: 260 },
+});
 // No instruments and no length up front; bpm is optional too (without it rulers show seconds) but this toy
 // model writes in bars, so the bar ruler is nicer.
 const loadEmptyGen = (title: string) =>
   genPlayer.load({ notes: [], bpm: GEN_BPM, title, minDuration: genLengthKnown ? GEN_SECONDS : undefined });
 void loadEmptyGen("Live generation");
-let genMc = makeGen();
 all.push(genMc);
 {
   const btn = document.getElementById("gen-btn") as HTMLButtonElement;
@@ -88,13 +156,6 @@ all.push(genMc);
   const withAudio = document.getElementById("gen-audio") as HTMLInputElement;
   let ctrl: AbortController | null = null;
   segment("gen-len", "len", (v) => (genLengthKnown = v === "1")); // applies to the next Generate
-  segment("gen-layout", "layout", (v) => {
-    genLayout = v as LayoutName;
-    const i = all.indexOf(genMc);
-    genMc.destroy(); // the player is ours, so it (and a running generation) survives
-    genMc = makeGen();
-    all[i] = genMc;
-  });
   btn.onclick = async () => {
     if (ctrl) return ctrl.abort();
     const c = (ctrl = new AbortController());
@@ -147,52 +208,27 @@ const gridDemo = createMidiLane("#demo-grid", {
   title: "Model sample #042",
   layout: "tracks+pianoroll",
   beatGrid: { beats, downbeats },
+  beatSource: "beats",
+  metronome: { enabled: true },
   transport: {
-    items: ["play", "stop", "time", "position", "spacer", "status", "follow", "fit", "zoomComfort", "download"],
+    items: ["play", "stop", "time", "position", "tempo", "metronome", "spacer", "status", "follow", "zoomToggle", "download"],
     position: "top",
   },
   tracks: HEADER,
   pianoRoll: { height: 260 },
 });
 all.push(gridDemo);
-function segment(id: string, attr: string, fn: (v: string) => void) {
-  document.querySelectorAll<HTMLButtonElement>(`#${id} button`).forEach((b) => {
-    b.onclick = () => {
-      document.querySelectorAll(`#${id} button`).forEach((x) => x.classList.toggle("on", x === b));
-      fn(b.dataset[attr]!);
-    };
-  });
-}
-// "Given beats" / "MIDI tempo" switch the shared beat source (ruler, grid, bar.beat, clip edges); "Seconds" only the ruler unit.
-segment("gc-unit", "unit", (v) => {
-  if (v !== "seconds") gridDemo.setBeatSource(v as "beats" | "midi");
-  gridDemo.updateViews({ timeUnit: v === "seconds" ? "seconds" : "auto" });
-});
-segment("gc-detail", "detail", (v) => gridDemo.updateViews({ gridDetail: v as "bar" | "beat" | "sub" }));
-
-// Tempo & metronome: same performance + beat times. Grid, bar.beat, tempo display and clicks all follow
-// the player's beatSource: the given beats or the MIDI tempo map.
-const metroDemo = createMidiLane("#demo-metro", {
-  midi: "./media/piano-generated.mid",
-  title: "Model sample #042",
-  beatGrid: { beats, downbeats },
-  beatSource: "beats",
-  metronome: { enabled: true },
-  transport: {
-    items: ["play", "stop", "time", "position", "tempo", "metronome", "spacer", "status", "fit", "zoomComfort"],
-    position: "top",
-  },
-  tracks: { laneHeight: 44 },
-});
-all.push(metroDemo);
-segment("mt-source", "source", (v) => metroDemo.setBeatSource(v as "beats" | "midi"));
-segment("mt-click", "click", (v) => metroDemo.player.setMetronome({ enabled: v === "on" }));
-segment("mt-sub", "sub", (v) => metroDemo.player.setMetronome({ subdivision: +v }));
-metroDemo.player.on("metronome", ({ metronome: m }) => {
-  // keep the buttons in sync with the transport toggle
-  const on = m.enabled ? "on" : "off";
-  document.querySelectorAll<HTMLButtonElement>("#mt-click button").forEach((x) => x.classList.toggle("on", x.dataset.click === on));
-});
+// Beat source: ruler, grid, bar.beat, clip edges, tempo display and clicks switch together.
+segment("bg-source", "source", (v) => gridDemo.setBeatSource(v as "beats" | "midi"));
+// Ruler: grid detail in bars / beats / subdivisions, or the time unit in seconds.
+segment("bg-ruler", "ruler", (v) =>
+  gridDemo.updateViews(v === "seconds" ? { timeUnit: "seconds" } : { timeUnit: "auto", gridDetail: v as "bar" | "beat" | "sub" }),
+);
+segment("bg-click", "click", (v) =>
+  gridDemo.player.setMetronome(v === "0" ? { enabled: false } : { enabled: true, subdivision: +v }),
+);
+// keep the click buttons in sync with the transport's metronome toggle
+gridDemo.player.on("metronome", ({ metronome: m }) => segmentShow("bg-click", "click", m.enabled ? String(m.subdivision ?? 1) : "0"));
 
 // Results grid — many compact players sharing one engine.
 const samples = [
@@ -225,12 +261,12 @@ for (const s of samples) {
   const host = document.getElementById("demo-compare")!;
   const opts: MidiLaneOptions = {
     layout: "pianoroll",
-    transport: ["play", "time", "title", "spacer", "follow", "fit", "zoomComfort"],
+    transport: ["play", "time", "title", "spacer", "follow"],
     pianoRoll: { height: 170 },
   };
   const gen = createMidiLane(host, { ...opts, midi: "./media/drums-generated.mid", title: "Generated" });
   const gt = createMidiLane(host, { ...opts, midi: "./media/drums-groundtruth.mid", title: "Groundtruth", viewport: gen.viewport });
-  syncTime(gen, gt);
+  syncTime(gen, gt, { handOverOnSeek: true }); // click / drag the time on one: that one plays
   linkHighlight(gen, gt);
   all.push(gen, gt);
 }
@@ -332,6 +368,16 @@ all.push(setupRuns(document.getElementById("demo-runs")!, document.getElementByI
 // Theme switch (the choice is shared with the playground page).
 const theme = setupThemeSwitch(all);
 if (theme !== "dark") for (const ml of all) ml.setTheme(theme);
+
+// Links to the sections before they were merged land on the section that has them now.
+{
+  const OLD: Record<string, string> = { "layout-2": "layouts", "layout-3": "layouts", "layout-4": "layouts", "layout-falling": "layouts", metronome: "beat-grid" };
+  const to = OLD[location.hash.slice(1)];
+  if (to) {
+    history.replaceState(null, "", `#${to}`);
+    requestAnimationFrame(() => document.getElementById(to)?.scrollIntoView());
+  }
+}
 
 // In-page links (sidebar, "Get started"): a quick scroll of fixed length. The browser's own smooth scrolling takes
 // longer the further it goes, which felt slow across this long page.

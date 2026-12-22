@@ -101,6 +101,10 @@ h1 { font-size: 30px; margin: 0; letter-spacing: -0.02em; }
 section { padding: 40px 0 8px; scroll-margin-top: -16px; } /* heading 24px from the top (40px padding); in-page links: main.ts */
 .sec-head h2 { font-size: 19px; margin: 0 0 4px; display: flex; align-items: center; gap: 10px; letter-spacing: -0.01em; }
 .sec-head p { color: var(--dim); margin: 0 0 16px; max-width: 64ch; } /* ~70 characters a line: comfortable to read */
+.sub-head { margin-top: 36px; scroll-margin-top: 24px; } /* a demo inside a section (Comparing outputs) */
+.sub-head h3 { font-size: 15.5px; margin: 0 0 4px; letter-spacing: -0.01em; }
+.sec-head + .sub-head { margin-top: 8px; }
+.layout-note { color: var(--dim); font-size: 13.5px; margin: -2px 0 12px; max-width: 72ch; min-height: 2.9em; } /* two lines reserved: switching layouts doesn't move the player */
 .num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--card); border: 1px solid var(--line); font-size: 13px; color: var(--dim); }
 
 details.code { margin-top: 10px; }
@@ -154,6 +158,9 @@ kbd { font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 1px 
 
 .controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; color: var(--dim); }
 .compare { display: flex; flex-direction: column; gap: 12px; }
+/* several players side by side: outline the one you hear (.ml-playing is set by the widget while it plays) */
+.compare .ml-root, .results .ml-root { outline: 1px solid transparent; transition: border-color .15s, outline-color .15s; }
+.compare .ml-root.ml-playing, .results .ml-root.ml-playing { border-color: var(--ml-accent); outline-color: var(--ml-accent); }
 .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 16px; }
 .result-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .result-meta { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--dim); }

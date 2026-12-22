@@ -92,7 +92,7 @@ export function setupRuns(host: HTMLElement, list: HTMLElement, rotateBtn: HTMLB
     title: "Compare runs",
     layout: "tracks",
     loop: true,
-    transport: ["play", "stop", "time", "position", "spacer", "fit"],
+    transport: ["play", "stop", "time"],
     tracks: { laneHeight: 48, clipMode: "none" },
   });
   const p = ml.player;

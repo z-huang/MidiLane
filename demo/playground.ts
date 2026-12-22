@@ -27,10 +27,10 @@ interface Ctl {
 
 const NOT_FALLING: LayoutName[] = ["tracks", "pianoroll", "tracks+pianoroll"];
 /** Transport items the "falling" layout leaves out (they act on the horizontal viewport). */
-const FALLING_HIDDEN_ITEMS = new Set(["follow", "zoomIn", "zoomOut", "fit", "zoomComfort", "sidebar"]);
+const FALLING_HIDDEN_ITEMS = new Set(["follow", "zoomIn", "zoomOut", "fit", "zoomComfort", "zoomToggle", "sidebar"]);
 
 /** All built-in transport items, in the order the playground lays them out. */
-const TRANSPORT_ITEMS = ["play", "rewind", "stop", "time", "position", "tempo", "title", "status", "spacer", "loop", "metronome", "follow", "zoomIn", "zoomOut", "fit", "zoomComfort", "download", "sidebar"] as const;
+const TRANSPORT_ITEMS = ["play", "rewind", "stop", "time", "position", "tempo", "title", "status", "spacer", "loop", "metronome", "follow", "zoomIn", "zoomOut", "fit", "zoomComfort", "zoomToggle", "download", "sidebar"] as const;
 
 const GROUPS: { title: string; scope: Scope | "general"; layouts?: LayoutName[]; ctls: Ctl[] }[] = [
   {
@@ -179,7 +179,7 @@ function transportItems(val: Value): string[] {
   if (val !== "default") return String(val).split(",").filter(Boolean);
   const lay = v("root", "layout");
   if (lay === "falling") return ["play", "stop", "time", "position", "title", "status"];
-  return lay === "pianoroll" ? [...DEFAULT_TRANSPORT_ITEMS] : ["play", "stop", "time", "spacer", "fit", "zoomComfort"];
+  return lay === "pianoroll" ? [...DEFAULT_TRANSPORT_ITEMS] : ["play", "stop", "time", "spacer", "zoomToggle"];
 }
 
 function runtime(c: Ctl, val: Value): unknown {

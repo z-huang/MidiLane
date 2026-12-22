@@ -46,7 +46,7 @@ experiment results (model-generated MIDI) takes no UI work. Others should be abl
 - ✅ **Streaming audio**: audio tracks without `src` are filled at runtime with `appendAudio(track, pcm)` (Float32 / Int16 / per-channel / AudioBuffer; track created on first chunk, `addAudioTrack`); chunks are heard as soon as playback reaches them, the waveform (`Peaks.append`) and clip grow, seek / mixer / export work on what has arrived
 - ✅ Stalled audio clock repair (`repairClock`, default on): Chromium renders an AudioWorklet context at 0.5x after a page freeze / back-forward cache restore (crbug 575891839: crackling, slow playback); the engine re-attaches the output device on `resume` / `pageshow`, and when the clock runs slow
 - ⬜ Offline render to WAV download
-- ⬜ A/B compare two MIDIs (e.g. reference vs generated) in one widget (two linked widgets work: `syncTime` + shared `viewport`, demo section 9)
+- ⬜ A/B compare two MIDIs (e.g. reference vs generated) in one widget (two linked widgets work: `syncTime` + shared `viewport`, demo “Comparing model outputs”)
 
 ### Display
 - ✅ Arrangement: clips (none (default) / segments / single / full), mini piano roll inside clips, drum dots
@@ -126,5 +126,6 @@ experiment results (model-generated MIDI) takes no UI work. Others should be abl
 | 2026-12-18 | Theme token `knob` for the volume fader knob (was `keyWhite`): `#9a9a9a` in the dark preset, so it no longer outshines the track names; white in light |
 | 2026-12-21 | `soundFontCache` (default on): the soundfont is kept in Cache Storage across visits (`loadBinary` `cache` option); `DEFAULT_SOUNDFONT_URL` pinned to SpessaSynth 4.4.11 instead of `@master` |
 | 2026-12-22 | `setTheme` redraws the canvases before it returns (was: next frame), so a View Transition snapshot has the new colors. Demo: the theme switch cross-fades (0.2 s) |
+| 2026-12-22 | Demo regrouped into 5 sections (one switchable layouts player; beat grid + metronome merged; results grid, A/B and runs under "Comparing model outputs"). `syncTime(..., { handOverOnSeek })`: seeking or scrubbing a member hands playback over to it (on in the A/B demo) |
 | 2026-12-22 | Z shortcut (whole song ⇄ readable zoom around the playhead; `Viewport.toggleZoom`, `isFitted`), moved from the VS Code extension into the widget; `.ml-playing` root class; mouse clicks on buttons keep the focus on the widget (Enter still rewinds); clearer `zoomComfort` icon |
 | 2026-12-22 | `"zoomToggle"` transport item (whole song ⇄ readable zoom, magnifier plus / minus icon shows what a press does) replaces `"fit"` + `"zoomComfort"` in the default transport items; `fit` icon `|↔|`, `zoomComfort` icon "1:1" |

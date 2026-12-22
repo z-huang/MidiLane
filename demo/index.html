@@ -13,17 +13,11 @@
     <div class="page">
     <aside class="side">
       <nav class="toc" aria-label="Sections">
-        <a href="#layout-2">1 · Multi-track</a>
-        <a href="#layout-3">2 · Combined piano roll</a>
-        <a href="#layout-4">3 · Tracks + detail</a>
-        <a href="#layout-falling">4 · Falling notes</a>
-        <a href="#live-gen">5 · Live generation</a>
-        <a href="#beat-grid">6 · Beat grid</a>
-        <a href="#metronome">7 · Tempo &amp; metronome</a>
-        <a href="#results">8 · Results grid</a>
-        <a href="#compare">9 · A/B compare</a>
-        <a href="#progressive">10 · Progressive loading</a>
-        <a href="#runs">11 · Compare runs</a>
+        <a href="#layouts">1 · Layouts</a>
+        <a href="#live-gen">2 · Live generation</a>
+        <a href="#comparing">3 · Comparing outputs</a>
+        <a href="#beat-grid">4 · Beat grid &amp; metronome</a>
+        <a href="#progressive">5 · Progressive loading</a>
         <span class="toc-sep" aria-hidden="true"></span>
         <a href="#how-to">How to use</a>
         <a href="./playground.html" class="toc-out">Playground →</a>
@@ -60,70 +54,31 @@
     </header>
 
     <main class="wrap">
-      <section id="layout-2">
+      <section id="layouts">
         <div class="sec-head">
-          <h2><span class="num">1</span> Multi-track MIDI + audio — one row per track</h2>
-          <p>Each SMF track becomes a lane with a mini piano roll inside clips; drums render as dots. Audio files get their own rows with waveforms and play in sync with the synth, and offsets let you place a stem anywhere on the timeline. Mute / solo / volume / pan work live. ⌘/ctrl + wheel to zoom, shift + wheel to scroll, click ruler to seek.</p>
+          <h2><span class="num">1</span> One player, four layouts</h2>
+          <p>Every layout is a view of the same <code>Player</code>: switch while it plays and the music goes on. MIDI tracks and audio stems play in sync; mute / solo / volume / pan work live. ⌘/ctrl + wheel to zoom, shift + wheel to scroll, click the ruler to seek.</p>
         </div>
-        <div class="demo" id="demo-2"></div>
-        <details class="code"><summary>Code</summary><pre><code>createMidiLane("#demo-2", {
-  midi: "media/band.mid",
-  audio: [
-    { src: "media/vocal-take.wav", name: "Vocal take", offset: 4.2857 }, // bar 3 @ 112 BPM
-    { src: "media/room-mic.wav", name: "Room mic", gainDb: -6 },
-  ],
-  layout: "tracks",
-  tracks: {
-    waveform: { style: "mirror" },
-    faderFill: true,       // the fader fills up to its knob
-    stripColor: "light",   // color strip in the note color
-  },
-});</code></pre></details>
-      </section>
-
-      <section id="layout-3">
-        <div class="sec-head">
-          <h2><span class="num">2</span> All tracks on one piano roll</h2>
-          <p>Tracks are colored individually. Click a legend chip to mute, ⌥/alt-click to solo. Hover notes for pitch / velocity / timing; click keys to audition. ⌥/alt + wheel to change key height. The strip at the bottom shows the sustain / soft pedals (<code>showPedals</code>).</p>
+        <div class="controls">
+          <div class="seg" id="lo-layout">
+            <button data-layout="tracks+pianoroll" class="on">Tracks + roll</button>
+            <button data-layout="tracks">Tracks</button>
+            <button data-layout="pianoroll">Piano roll</button>
+            <button data-layout="falling">Falling notes</button>
+          </div>
+          <div class="seg" id="lo-song">
+            <button data-song="band" class="on">Band + vocal stems</button>
+            <button data-song="piano">Solo piano</button>
+          </div>
         </div>
-        <div class="demo" id="demo-3"></div>
-        <details class="code"><summary>Code</summary><pre><code>createMidiLane("#demo-3", {
-  midi: "media/piano-generated.mid",
-  layout: "pianoroll",
-  pianoRoll: { height: 360, velocityOpacity: true, showPedals: true },
-});</code></pre></details>
-      </section>
-
-      <section id="layout-4">
-        <div class="sec-head">
-          <h2><span class="num">3</span> Tracks + detail piano roll</h2>
-          <p>The reference layout: click a track to inspect it below; switch to “All tracks” for the stacked view. Both panes share zoom &amp; scroll. Drag the right edge of the track headers to resize them.</p>
-        </div>
-        <div class="demo" id="demo-4"></div>
-        <details class="code"><summary>Code</summary><pre><code>createMidiLane("#demo-4", {
-  midi: "media/band.mid",
-  audio: [{ src: "media/vocal-take.wav", name: "Vocal take", offset: 4.29 }],
-  layout: "tracks+pianoroll",
-  tracks: { maxHeight: 440 },  // track area scrolls past this; drag the header edge to resize
-});</code></pre></details>
-      </section>
-
-      <section id="layout-falling">
-        <div class="sec-head">
-          <h2><span class="num">4</span> Falling notes</h2>
-          <p>Synthesia-style: notes fall onto a horizontal keyboard and light up the keys they hit. Wheel to scrub, ⌘/ctrl + wheel (or +/−) to change the fall speed, click keys to audition. On touch screens: two-finger drag to scrub, pinch to change the fall speed.</p>
-        </div>
-        <div class="demo" id="demo-falling"></div>
-        <details class="code"><summary>Code</summary><pre><code>createMidiLane("#demo-falling", {
-  midi: "media/piano-generated.mid",
-  layout: "falling",
-  falling: { height: 420, lookahead: 3 },
-});</code></pre></details>
+        <p class="layout-note" id="lo-note"></p>
+        <div class="demo" id="demo-layouts"></div>
+        <details class="code"><summary>Code</summary><pre><code id="lo-code"></code></pre></details>
       </section>
 
       <section id="live-gen">
         <div class="sec-head">
-          <h2><span class="num">5</span> Live generation (streaming notes &amp; audio)</h2>
+          <h2><span class="num">2</span> Live generation (streaming notes &amp; audio)</h2>
           <p>Simulates a model streaming multi-instrument MIDI and audio into an empty song. Tracks appear as each instrument starts playing. You can press play, mute or solo while it generates.</p>
         </div>
         <div class="controls">
@@ -133,11 +88,6 @@
           <div class="seg" id="gen-len" title="minDuration: total length given up front?">
             <button data-len="0" class="on">Length: unknown</button>
             <button data-len="1">Given (16 bars)</button>
-          </div>
-          <div class="seg" id="gen-layout">
-            <button data-layout="tracks+pianoroll" class="on">Tracks + roll</button>
-            <button data-layout="pianoroll">Piano roll</button>
-            <button data-layout="falling">Falling</button>
           </div>
           <span class="gen-status" id="gen-status">Press Generate</span>
         </div>
@@ -161,76 +111,15 @@ for await (const pcm of audioModel.stream()) {
 }</code></pre></details>
       </section>
 
-      <section id="beat-grid">
+      <section id="comparing">
         <div class="sec-head">
-          <h2><span class="num">6</span> Beat grid</h2>
-          <p>Pass beat / downbeat times (e.g. from a beat tracker; here a rubato performance) and the ruler, grid, bar.beat display and clip edges follow them. Switch between the given beats and the MIDI tempo map with <code>beatSource</code>, or show seconds.</p>
+          <h2><span class="num">3</span> Comparing model outputs</h2>
+          <p>Three ways to put samples side by side. All the players on this page share one audio engine and soundfont: starting one pauses the others.</p>
         </div>
-        <div class="controls">
-          <div class="seg" id="gc-unit">
-            <button data-unit="beats" class="on">Given beats</button>
-            <button data-unit="midi">MIDI tempo</button>
-            <button data-unit="seconds">Seconds</button>
-          </div>
-          <div class="seg" id="gc-detail">
-            <button data-detail="bar">Bars</button>
-            <button data-detail="beat">Beats</button>
-            <button data-detail="sub" class="on">Subdiv.</button>
-          </div>
-        </div>
-        <div class="demo" id="demo-grid"></div>
-        <details class="code"><summary>Code</summary><pre><code>const ml = createMidiLane("#demo-grid", {
-  midi: "media/piano-generated.mid",
-  layout: "tracks+pianoroll",
-  beatGrid: { beats, downbeats },          // seconds, e.g. from madmom / beat_this
-  transport: {
-    items: ["play", "stop", "time", "position", "spacer", "follow", "fit"],
-    position: "top",                       // own row; "corner" = above the track headers
-  },
-});
-ml.setBeatSource("midi");                // ruler, grid, bar.beat and clip edges from the MIDI tempo map
-ml.updateViews({ timeUnit: "seconds", gridDetail: "beat" });
-ml.setBeatGrid({ downbeats, beatsPerBar: 4 });</code></pre></details>
-      </section>
 
-      <section id="metronome">
-        <div class="sec-head">
-          <h2><span class="num">7</span> Tempo &amp; metronome</h2>
-          <p>Same performance and beat times as above. Grid, bar.beat, transport tempo and metronome clicks all follow one beat source: the given beat / downbeat times or the MIDI tempo map (<code>beatSource</code>). With the given beats you hear the click drift with the rubato; with MIDI it stays at a steady 96 BPM. Downbeats are accented.</p>
-        </div>
-        <div class="controls">
-          <div class="seg" id="mt-source">
-            <button data-source="beats" class="on">Beats: given</button>
-            <button data-source="midi">Beats: MIDI</button>
-          </div>
-          <div class="seg" id="mt-click">
-            <button data-click="on" class="on">Click on</button>
-            <button data-click="off">Click off</button>
-          </div>
-          <div class="seg" id="mt-sub">
-            <button data-sub="1" class="on">Quarters</button>
-            <button data-sub="2">Eighths</button>
-          </div>
-        </div>
-        <div class="demo" id="demo-metro"></div>
-        <details class="code"><summary>Code</summary><pre><code>const ml = createMidiLane("#demo-metro", {
-  midi: "media/piano-generated.mid",
-  beatGrid: { beats, downbeats },
-  beatSource: "beats",                     // or "midi" / "auto": grid, bar.beat, tempo and clicks follow it
-  metronome: { enabled: true },
-  transport: {
-    items: ["play", "stop", "time", "position", "tempo", "metronome", "spacer", "fit"],
-    position: "top",
-  },
-});
-ml.setBeatSource("midi");                // everything switches together
-ml.player.setMetronome({ subdivision: 2, gainDb: -3 });</code></pre></details>
-      </section>
-
-      <section id="results">
-        <div class="sec-head">
-          <h2><span class="num">8</span> Experiment results grid</h2>
-          <p>Many compact widgets on one page share a single audio engine and soundfont. Starting one pauses the others. Light customisation: no mixer, short lanes, velocity coloring.</p>
+        <div class="sec-head sub-head" id="results">
+          <h3>Results grid</h3>
+          <p>Many compact widgets, e.g. one per sample in an experiment. No mixer, short lanes, velocity coloring.</p>
         </div>
         <div class="results" id="results-grid"></div>
         <details class="code"><summary>Code</summary><pre><code>for (const s of samples) {
@@ -242,17 +131,15 @@ ml.player.setMetronome({ subdivision: 2, gainDb: -3 });</code></pre></details>
     pianoRoll: { height: 150, colorBy: "velocity", showLegend: false, keyboardWidth: 36, keyLabels: "none" },
   });
 }</code></pre></details>
-      </section>
 
-      <section id="compare">
-        <div class="sec-head">
-          <h2><span class="num">9</span> A/B compare</h2>
-          <p>A generated sample above its ground truth, locked together: seeking, zoom and scroll move both. Press play on either one to switch what you hear without losing your place. Hover an instrument in the legend to see it in both.</p>
+        <div class="sec-head sub-head" id="compare">
+          <h3>A/B: generated vs ground truth</h3>
+          <p>Two players locked together: seeking, zoom and scroll move both. Press play on either, or click / drag the time on it, to switch what you hear without losing your place. Hover an instrument in the legend to see it in both.</p>
         </div>
         <div class="compare" id="demo-compare"></div>
         <details class="code"><summary>Code</summary><pre><code>const opts = {
   layout: "pianoroll",
-  transport: ["play", "time", "title", "spacer", "follow", "fit"],
+  transport: ["play", "time", "title", "spacer", "follow"],
   pianoRoll: { height: 170 },
 };
 const gen = createMidiLane("#gen", { ...opts, midi: "media/drums-generated.mid", title: "Generated" });
@@ -260,13 +147,73 @@ const gt = createMidiLane("#gt", {
   ...opts, midi: "media/drums-groundtruth.mid", title: "Groundtruth",
   viewport: gen.viewport, // shared zoom / scroll
 });
-syncTime(gen, gt);        // shared playhead
+syncTime(gen, gt, { handOverOnSeek: true }); // shared playhead; click / drag on one → you hear that one
 linkHighlight(gen, gt);   // hover a legend chip: same instrument in both</code></pre></details>
+
+        <div class="sec-head sub-head" id="runs">
+          <h3>Runs: add / remove lanes while playing</h3>
+          <p>One song, a drum lane per model run. Tick a run to add its lane, untick it to remove it, without reloading: playback goes on, the other lanes keep their mix and colours, and the rows animate into place.</p>
+        </div>
+        <div class="controls">
+          <div class="run-list" id="runs-list"></div>
+          <button class="pg-btn" id="runs-rotate" title="player.moveTrack(): the last drum lane goes to the top">Rotate order</button>
+        </div>
+        <div class="demo" id="demo-runs"></div>
+        <details class="code"><summary>Code</summary><pre><code>const ml = createMidiLane("#runs", { notes: [keys, bass, groundTruth, ours], bpm: 100, layout: "tracks", loop: true });
+const p = ml.player;
+
+// tick: add the run's lane, in front of the next ticked run's lane (else last)
+p.addTrack({ name: run.name, isDrum: true, color: run.color, notes: run.notes, before: nextLaneId });
+// untick: remove it
+p.removeTrack(p.tracks.find((t) =&gt; t.name === run.name).id);
+// reorder
+p.moveTrack(lastId, { before: firstId });   // or moveTrack(id, 0), { at }, { after }
+
+// none of these reload or interrupt playback; the views animate (trackAnimation, default 320 ms)</code></pre></details>
+      </section>
+
+      <section id="beat-grid">
+        <div class="sec-head">
+          <h2><span class="num">4</span> Beat grid, tempo &amp; metronome</h2>
+          <p>Pass beat / downbeat times (e.g. from a beat tracker; here a rubato performance) and the ruler, grid, bar.beat display, tempo and metronome clicks all follow them. Switch to the MIDI tempo map with <code>beatSource</code>: the grid straightens and the click settles at a steady 96 BPM. Downbeats are accented.</p>
+        </div>
+        <div class="controls">
+          <div class="seg" id="bg-source">
+            <button data-source="beats" class="on">Given beats</button>
+            <button data-source="midi">MIDI tempo</button>
+          </div>
+          <div class="seg" id="bg-ruler">
+            <button data-ruler="bar">Bars</button>
+            <button data-ruler="beat">Beats</button>
+            <button data-ruler="sub" class="on">Subdiv.</button>
+            <button data-ruler="seconds">Seconds</button>
+          </div>
+          <div class="seg" id="bg-click">
+            <button data-click="0">Click off</button>
+            <button data-click="1" class="on">Quarters</button>
+            <button data-click="2">Eighths</button>
+          </div>
+        </div>
+        <div class="demo" id="demo-grid"></div>
+        <details class="code"><summary>Code</summary><pre><code>const ml = createMidiLane("#demo-grid", {
+  midi: "media/piano-generated.mid",
+  layout: "tracks+pianoroll",
+  beatGrid: { beats, downbeats },          // seconds, e.g. from madmom / beat_this
+  beatSource: "beats",                     // or "midi" / "auto": grid, bar.beat, tempo and clicks follow it
+  metronome: { enabled: true },
+  transport: {
+    items: ["play", "stop", "time", "position", "tempo", "metronome", "spacer", "follow", "zoomToggle"],
+    position: "top",                       // own row; "corner" = above the track headers
+  },
+});
+ml.setBeatSource("midi");                // everything switches together
+ml.updateViews({ timeUnit: "seconds", gridDetail: "beat" });
+ml.player.setMetronome({ subdivision: 2, gainDb: -3 });</code></pre></details>
       </section>
 
       <section id="progressive">
         <div class="sec-head">
-          <h2><span class="num">10</span> Progressive loading (audio only)</h2>
+          <h2><span class="num">5</span> Progressive loading: six stems over a slow link</h2>
           <p>Six audio tracks over a simulated slow connection. The audio downloads in small chunks, starting at the current time. Every track gets that part of the song before anything later is fetched, so playback can start right away. Jump to another time and that part downloads first.</p>
         </div>
         <div class="controls">
@@ -295,29 +242,6 @@ ml.player.on("buffering", ({ buffering }) => …); // e.g. your own spinner
 await ml.play();           // same as the play button: with preload "metadata", downloading starts here;
                            // playback begins once ~2 s of every stem is in
 await ml.player.audioLoaded(); // everything downloaded (export already waits for this)</code></pre></details>
-      </section>
-
-      <section id="runs">
-        <div class="sec-head">
-          <h2><span class="num">11</span> Compare runs: add / remove tracks while playing</h2>
-          <p>One song, a drum lane per model run. Tick a run to add its lane, untick it to remove it, without reloading: playback goes on, the other lanes keep their mix and colours, and the rows grow in, collapse and slide into place. New lanes keep the list's order.</p>
-        </div>
-        <div class="controls">
-          <div class="run-list" id="runs-list"></div>
-          <button class="pg-btn" id="runs-rotate" title="player.moveTrack(): the last drum lane goes to the top">Rotate order</button>
-        </div>
-        <div class="demo" id="demo-runs"></div>
-        <details class="code"><summary>Code</summary><pre><code>const ml = createMidiLane("#runs", { notes: [keys, bass, groundTruth, ours], bpm: 100, layout: "tracks", loop: true });
-const p = ml.player;
-
-// tick: add the run's lane, in front of the next ticked run's lane (else last)
-p.addTrack({ name: run.name, isDrum: true, color: run.color, notes: run.notes, before: nextLaneId });
-// untick: remove it
-p.removeTrack(p.tracks.find((t) =&gt; t.name === run.name).id);
-// reorder
-p.moveTrack(lastId, { before: firstId });   // or moveTrack(id, 0), { at }, { after }
-
-// none of these reload or interrupt playback; the views animate (trackAnimation, default 320 ms)</code></pre></details>
       </section>
 
       <section id="how-to">
@@ -420,6 +344,8 @@ cp -r node_modules/midilane/dist/standalone my-site/midilane</code></pre>
             <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Jump 2 s</dd>
             <dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Zoom in / out</dd>
             <dt><kbd>0</kbd></dt><dd>Fit the whole song</dd>
+            <dt><kbd>1</kbd></dt><dd>1:1 around the playhead</dd>
+            <dt><kbd>Z</kbd></dt><dd>Whole song ⇄ 1:1 around the playhead</dd>
             <dt><kbd>M</kbd></dt><dd>Mute / unmute the selected track</dd>
             <dt><kbd>S</kbd></dt><dd>Solo / unsolo the selected track</dd>
             <dt><kbd>⌥/alt</kbd> + <kbd>S</kbd></dt><dd>Solo only the selected track</dd>
