@@ -5,31 +5,43 @@
 [![Open VSX](https://img.shields.io/open-vsx/v/zionhuang/midilane?label=Open%20VSX)](https://open-vsx.org/extension/zionhuang/midilane)
 [![License: MIT](https://img.shields.io/github/license/z-huang/MidiLane)](LICENSE)
 
-**Drop a MIDI file on a web page and get a DAW-style player, in one line.**
+**Open a MIDI file, see every track, and hear it with real instruments.**
 
-MidiLane plays MIDI in the browser with a real SoundFont synth and shows it as tracks, a piano roll or falling
-notes. Add your audio stems and they play in sync, with waveforms. It was made for showing model-generated music
-(demo pages, papers, experiment results) without spending a day on UI.
+MidiLane is a MIDI player that looks like a DAW. It plays the file with a SoundFont synth and shows the notes as
+tracks and a piano roll. You can mute, solo and mix each track while it plays. Use it to listen to a MIDI file, check
+what a music model generated, or show results on a demo page.
 
-**[▶ Live demo](https://z-huang.github.io/MidiLane/)**
+It runs in three places:
+
+| Where | What you get | Install |
+|---|---|---|
+| 🌐 **[Web](#web)** | A player on your own page, with one line of code | `npm install midilane`, or [load it from a CDN](#web) |
+| 🧩 **[VS Code](#vs-code)** | Click a MIDI file to open and play it | [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=zionhuang.midilane) or [Open VSX](https://open-vsx.org/extension/zionhuang/midilane) |
+| 🖥️ **[Mac](#mac)** | A native app, with previews in Finder | [Download the `.dmg`](https://github.com/z-huang/MidiLane/releases?q=macos) (macOS 14+, see [first launch](#mac)) |
+
+**[▶ Try it in your browser](https://z-huang.github.io/MidiLane/)**
 
 ![Five MIDI tracks and two audio tracks with waveforms, each with mute, solo, volume and pan](docs/images/tracks.png)
 
-## What you get
+## What it does
 
-- 🎹 **Hear it right away.** MIDI is synthesized live in the browser ([SpessaSynth](https://github.com/spessasus/spessasynth_lib), SF2/SF3/DLS). A General MIDI soundfont loads by default, or you can bring your own.
-- 🎚️ **A real mixer.** Mute, solo, volume and pan on every track, while it plays.
-- 🌊 **MIDI and audio together.** Add WAV, MP3, FLAC, Ogg or M4A tracks next to the MIDI. They start playing while they are still downloading.
-- 🎼 **Four layouts.** Pick `tracks`, `pianoroll`, `tracks+pianoroll` or `falling` (Synthesia style).
+Everywhere:
+
+- 🎹 **Plays right away.** Notes are synthesized live ([SpessaSynth](https://github.com/spessasus/spessasynth_lib)) with a General MIDI soundfont, or one of your own.
+- 🎚️ **Mixes.** Mute, solo, volume and pan on every track, while it plays.
+- 🎼 **Shows the notes.** See all tracks at once, and open a piano roll for the one you pick. The web and Mac versions also have falling notes (Synthesia style).
+- 🌗 **Dark and light.** VS Code and the Mac app follow your theme; on the web you choose.
+
+## Web
+
+The web version is a TypeScript library, and it does the most:
+
+- 🌊 **MIDI and audio together.** Add WAV, MP3, FLAC, Ogg or M4A tracks next to the MIDI, with waveforms. They start playing while they are still downloading.
 - 📄 **Many players on one page.** Put 50 examples in a results table. They share one audio engine, and starting one pauses the others.
 - 🔴 **Live generation.** Stream notes and audio in as your model produces them, and watch the tracks grow.
 - 🥁 **Your own beat grid.** Bars follow the MIDI tempo, or the beat and downbeat times you give it.
 - 💾 **Export.** Download the mix as WAV, MP3 or Opus, or download the MIDI file.
-- 🧩 **VS Code extension.** Open `.mid` files right in VS Code and play them, with the same tracks and piano roll. See [below](#vs-code-extension).
-- 🖥️ **macOS app.** A native MIDI player for the Mac, with Quick Look previews in Finder. See [below](#macos-app).
-- 🎨 **Make it yours.** Dark and light themes, track colors, about 90 options. Works with touch and the keyboard.
-
-## Use it
+- 🎨 **Make it yours.** Four layouts, themes, track colors, about 90 options. Works with touch and the keyboard.
 
 **In a project with a bundler** (Vite, webpack, …):
 
@@ -57,9 +69,12 @@ that serves npm packages (jsDelivr, unpkg); no install, no build step. The call 
 **Try it locally:** run `npm run dev` and open http://localhost:5173 for every layout, or `/playground.html` to drop in
 your own files and change options live.
 
-## VS Code extension
+## VS Code
 
-MidiLane also comes as a VS Code extension for opening MIDI files, with the interface adapted to the editor.
+Click a `.mid` file and it opens as tracks, with a piano roll for the track you pick. It works offline and reloads when
+the file changes on disk.
+
+![A MIDI file open in VS Code: five tracks with mute, solo, volume and pan, and a piano roll below](docs/images/vscode-extension-dark.png)
 
 Install it from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=zionhuang.midilane) or
 [Open VSX](https://open-vsx.org/extension/zionhuang/midilane), or build it from this repo:
@@ -73,17 +88,17 @@ code --install-extension midilane.vsix
 
 Settings and details: [vscode-extension/README.md](vscode-extension/README.md).
 
-## macOS app
+## Mac
 
-MidiLane is also a native Mac app (Swift and AppKit, no WebView) for opening and playing MIDI files. It has the same
-tracks, piano roll and falling notes, and a Swift port of the same synth, so it sounds like the web version. In Finder,
-press space on a MIDI file to preview and play it. It plays MIDI only, not audio tracks.
+A native app (Swift and AppKit, no WebView) for opening and playing MIDI files. It has the same tracks, piano roll and
+falling notes, and a Swift port of the same synth, so it sounds like the web version. In Finder, press space on a MIDI
+file to preview and play it. It plays MIDI only, not audio tracks.
 
-![The macOS app playing a MIDI file: tracks with mute, solo, volume and pan, and a piano roll of the whole song below](docs/images/macos-app.png)
+![The macOS app playing a MIDI file: tracks with mute, solo, volume and pan, and the Keys track's piano roll below](docs/images/macos-app.png)
 
-It needs macOS 14 or later. Download the `.dmg` from [Releases](https://github.com/z-huang/MidiLane/releases) (look
-for "macOS app") and drag MidiLane to Applications. The app isn't notarized by Apple, so macOS blocks it the first
-time: open it once, then go to System Settings → Privacy & Security and click **Open Anyway**.
+It needs macOS 14 or later. Download the `.dmg` from [Releases](https://github.com/z-huang/MidiLane/releases?q=macos)
+and drag MidiLane to Applications. The app isn't notarized by Apple, so macOS blocks it the first time: open it once,
+then go to System Settings → Privacy & Security and click **Open Anyway**.
 
 Or build it from this repo with Xcode:
 

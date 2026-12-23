@@ -7,7 +7,7 @@
 # Manual run (Actions → "Build macOS app" → Run workflow): only uploads the .dmg as a workflow artifact.
 #
 # The app is ad-hoc signed and not notarized (that needs a paid Apple Developer account), so macOS blocks the first
-# launch of a downloaded copy until the user allows it; see "macOS app" in README.md.
+# launch of a downloaded copy until the user allows it; see "Mac" in README.md.
 name: Build macOS app
 
 on:
