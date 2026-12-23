@@ -4,6 +4,10 @@ A native macOS MIDI viewer / player with the interface of the MidiLane VS Code e
 piano roll that opens below when you pick a track. Piano roll and falling notes layouts are in the View menu. Written in Swift with AppKit and CoreGraphics, with no WebView. Also adds a
 Finder Quick Look preview for `.mid` / `.midi` / `.kar` / `.rmi`.
 
+![A MIDI file open in the Mac app with a light theme: tracks with mute, solo, volume and pan, and the Keys track's piano roll below](../docs/images/macos-app-light.png)
+
+![A MIDI file open in the Mac app with a dark theme: tracks with mute, solo, volume and pan, and the Keys track's piano roll below](../docs/images/macos-app-dark.png)
+
 ## Build
 
 ```sh

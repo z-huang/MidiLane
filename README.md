@@ -94,7 +94,7 @@ A native app (Swift and AppKit, no WebView) for opening and playing MIDI files. 
 falling notes, and a Swift port of the same synth, so it sounds like the web version. In Finder, press space on a MIDI
 file to preview and play it. It plays MIDI only, not audio tracks.
 
-![The macOS app playing a MIDI file: tracks with mute, solo, volume and pan, and the Keys track's piano roll below](docs/images/macos-app.png)
+![The macOS app playing a MIDI file: tracks with mute, solo, volume and pan, and the Keys track's piano roll below](docs/images/macos-app-light.png)
 
 It needs macOS 14 or later. Download the `.dmg` from [Releases](https://github.com/z-huang/MidiLane/releases?q=macos)
 and drag MidiLane to Applications. The app isn't notarized by Apple, so macOS blocks it the first time: open it once,
