@@ -3,7 +3,7 @@ import type { Unsubscribe } from "../core/emitter";
 import type { Viewport } from "./viewport";
 import { formatTime, h, icons } from "./canvas";
 import { LevelMeter } from "./meter";
-import { downloadBlob, EXPORT_FORMAT_LABELS, EXPORT_FORMATS, exportFileName, exportSong, type ExportFormat, type ExportOptions } from "../core/export";
+import { canExportOpus, downloadBlob, EXPORT_FORMAT_LABELS, EXPORT_FORMATS, exportFileName, exportSong, type ExportFormat, type ExportOptions } from "../core/export";
 
 /** Built-in transport items. */
 export type TransportItem =
@@ -32,7 +32,8 @@ export type TransportItem =
 export interface TransportDownloadOptions {
   /**
    * Formats offered. One format: the button exports it directly. Several: the button opens a menu.
-   * Default `["wav", "mp3", "opus", "midi"]`.
+   * Default `["wav", "mp3", "opus", "midi"]`. `"opus"` is left out where the browser can't encode it
+   * ({@link canExportOpus}); with no format left, the button is hidden.
    */
   formats?: ExportFormat[];
   /**
@@ -117,6 +118,8 @@ export class TransportBar {
   private sidebarBtn?: HTMLButtonElement;
   private meter?: LevelMeter;
   private exporting = false;
+  /** Set once the browser confirms it can encode Opus; until then the format isn't offered. */
+  private opusSupported = false;
   private closeMenu?: () => void;
   /** "⋯" button collecting the buttons that don't fit (see {@link TransportBar.fit}). */
   private moreBtn: HTMLButtonElement;
@@ -202,12 +205,21 @@ export class TransportBar {
           this.el.append(this.meter.el);
           break;
         case "download": {
-          const formats = this.downloadFormats;
-          const single = formats.length === 1;
-          const label = single ? `Download ${EXPORT_FORMAT_LABELS[formats[0]]}` : "Download…";
-          this.downloadBtn = btn(icons.download, label, () => (single ? void this.download(formats[0]) : this.toggleMenu()));
-          if (!single) this.downloadBtn.setAttribute("aria-haspopup", "menu");
+          this.downloadBtn = btn(icons.download, "", () => {
+            const formats = this.downloadFormats;
+            if (formats.length === 1) void this.download(formats[0]);
+            else this.toggleMenu();
+          });
           this.el.append(this.downloadBtn);
+          this.updateDownloadBtn();
+          if (this.requestedFormats.includes("opus")) {
+            void canExportOpus(opts.download?.exportOptions?.opusBitrate).then((ok) => {
+              if (!ok) return;
+              this.opusSupported = true;
+              this.updateDownloadBtn();
+              this.fit();
+            });
+          }
           break;
         }
       }
@@ -322,9 +334,29 @@ export class TransportBar {
     this.refresh();
   }
 
-  private get downloadFormats(): ExportFormat[] {
+  private get requestedFormats(): ExportFormat[] {
     const f = this.opts.download?.formats;
     return f?.length ? f : EXPORT_FORMATS;
+  }
+
+  /** The requested formats this browser can produce. */
+  private get downloadFormats(): ExportFormat[] {
+    return this.requestedFormats.filter((f) => f !== "opus" || this.opusSupported);
+  }
+
+  /** Label the download button for the formats on offer; hide it when there are none. */
+  private updateDownloadBtn(): void {
+    const b = this.downloadBtn;
+    if (!b) return;
+    const formats = this.downloadFormats;
+    const single = formats.length === 1;
+    const label = single ? `Download ${EXPORT_FORMAT_LABELS[formats[0]]}` : "Download…";
+    if (!this.exporting) b.title = label; // else it shows the progress
+    b.setAttribute("aria-label", label);
+    if (single) b.removeAttribute("aria-haspopup");
+    else b.setAttribute("aria-haspopup", "menu");
+    if (!formats.length) b.style.display = "none";
+    else if (b.dataset.overflow !== "1") b.style.display = ""; // in the "⋯" menu: stays hidden
   }
 
   /** File name of the `"download"` item (see {@link TransportDownloadOptions.fileName}). `undefined` = player title. */
@@ -352,7 +384,6 @@ export class TransportBar {
     this.exporting = true;
     this.downloadBtn?.classList.add("ml-busy");
     const label = EXPORT_FORMAT_LABELS[format];
-    const btnTitle = this.downloadBtn?.title ?? "";
     // Progress goes to the "status" item when present, and to the button tooltip either way.
     const progress = (text: string) => {
       this.setStatus(text, false);
@@ -372,7 +403,7 @@ export class TransportBar {
       this.setStatus(String((error as Error)?.message ?? error).replace(/^\[midilane\] /, ""), true);
     } finally {
       this.exporting = false;
-      if (this.downloadBtn) this.downloadBtn.title = btnTitle;
+      this.updateDownloadBtn();
       this.downloadBtn?.classList.remove("ml-busy");
     }
   }
@@ -391,7 +422,8 @@ export class TransportBar {
   /** Buttons that can move into the "⋯" menu: every button but play / stop and "⋯" itself, user elements excluded. */
   private get collapsible(): HTMLButtonElement[] {
     return [...this.el.children].filter(
-      (c): c is HTMLButtonElement => c instanceof HTMLButtonElement && c.classList.contains("ml-btn") && !c.classList.contains("ml-btn-play") && c !== this.moreBtn && c.dataset.item !== "stop",
+      (c): c is HTMLButtonElement => c instanceof HTMLButtonElement && c.classList.contains("ml-btn") && !c.classList.contains("ml-btn-play") && c !== this.moreBtn && c.dataset.item !== "stop" &&
+        (c !== this.downloadBtn || this.downloadFormats.length > 0),
     );
   }
 

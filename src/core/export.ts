@@ -269,12 +269,23 @@ async function encodeMp3(left: Float32Array, right: Float32Array, sampleRate: nu
   return chunks;
 }
 
+const opusConfig = (bitrate: number, sampleRate = 48000): AudioEncoderConfig => ({ codec: "opus", sampleRate, numberOfChannels: 2, bitrate });
+
+/** Whether this browser can export Opus: it has WebCodecs (secure contexts only) with an Opus encoder. Never rejects. */
+export async function canExportOpus(bitrate = 128000): Promise<boolean> {
+  if (typeof AudioEncoder === "undefined") return false;
+  try {
+    return !!(await AudioEncoder.isConfigSupported(opusConfig(bitrate))).supported;
+  } catch {
+    return false;
+  }
+}
+
 /** Opus in an Ogg container, encoded with WebCodecs. */
 async function encodeOpus(left: Float32Array, right: Float32Array, sampleRate: number, bitrate: number, progress: (f: number) => void): Promise<Uint8Array<ArrayBuffer>[]> {
   if (typeof AudioEncoder === "undefined") throw new Error("[midilane] Opus export needs WebCodecs (AudioEncoder), which this browser lacks");
-  const config: AudioEncoderConfig = { codec: "opus", sampleRate, numberOfChannels: 2, bitrate };
-  const support = await AudioEncoder.isConfigSupported(config);
-  if (!support.supported) throw new Error("[midilane] this browser cannot encode Opus");
+  const config = opusConfig(bitrate, sampleRate);
+  if (!(await canExportOpus(bitrate))) throw new Error("[midilane] this browser cannot encode Opus");
 
   const packets: { data: Uint8Array; samples: number }[] = [];
   let description: Uint8Array | undefined;

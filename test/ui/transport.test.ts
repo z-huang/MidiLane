@@ -14,6 +14,7 @@ afterEach(() => {
   bars.forEach((b) => b.destroy());
   bars = [];
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function bar(opts: Partial<TransportOptions> = {}): TransportBar {
@@ -117,7 +118,7 @@ describe("overflow menu", () => {
     button(b, /^More$/).click();
     const menu = document.querySelector(".ml-menu")!;
     const items = [...menu.querySelectorAll<HTMLButtonElement>("button")];
-    expect(items.map((x) => x.textContent)).toEqual(["Follow playhead (F)✓", "Zoom to fit (0)", "Download WAV", "Download MP3", "Download Opus", "Download MIDI"]);
+    expect(items.map((x) => x.textContent)).toEqual(["Follow playhead (F)✓", "Zoom to fit (0)", "Download WAV", "Download MP3", "Download MIDI"]);
     expect(items[0].getAttribute("role")).toBe("menuitemcheckbox");
     items[1].click();
     expect(fit).toHaveBeenCalledTimes(1);
@@ -313,11 +314,81 @@ describe("download item (d1fccf1)", () => {
     expect([...menu.querySelectorAll("button")].map((x) => [x.textContent, x.disabled])).toEqual([
       ["WAV", true],
       ["MP3", true],
-      ["Opus", true],
       ["MIDI", true],
     ]);
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     expect(document.querySelector(".ml-menu")).toBeNull();
+  });
+
+  // "Opus" used to be listed everywhere and failed with an error where the browser can't encode it.
+  describe("Opus is only offered where the browser can encode it", () => {
+    const stubEncoder = (isConfigSupported: (c: AudioEncoderConfig) => Promise<{ supported: boolean }>) => {
+      const check = vi.fn(isConfigSupported);
+      vi.stubGlobal("AudioEncoder", { isConfigSupported: check });
+      return check;
+    };
+    const settle = () => new Promise((r) => setTimeout(r, 0));
+    const formats = (b: TransportBar) => {
+      button(b, /^Download…$/).click();
+      const labels = [...document.querySelectorAll(".ml-menu button")].map((x) => x.textContent);
+      button(b, /^Download…$/).click();
+      return labels;
+    };
+
+    test("supported: listed once the browser confirms, checked with the export's bitrate", async () => {
+      const check = stubEncoder(async () => ({ supported: true }));
+      const b = bar({ items: ["download"], download: { exportOptions: { opusBitrate: 96000 } } });
+      expect(formats(b)).toEqual(["WAV", "MP3", "MIDI"]); // not known yet
+      await settle();
+      expect(formats(b)).toEqual(["WAV", "MP3", "Opus", "MIDI"]);
+      expect(check).toHaveBeenCalledWith({ codec: "opus", sampleRate: 48000, numberOfChannels: 2, bitrate: 96000 });
+    });
+
+    test.each([
+      ["no WebCodecs", () => vi.stubGlobal("AudioEncoder", undefined)],
+      ["no Opus encoder", () => stubEncoder(async () => ({ supported: false }))],
+      ["the check fails", () => stubEncoder(async () => { throw new TypeError("bad config"); })],
+    ])("%s: not listed", async (_, stub) => {
+      stub();
+      const b = bar({ items: ["download"] });
+      await settle();
+      expect(formats(b)).toEqual(["WAV", "MP3", "MIDI"]);
+    });
+
+    test("one format left: the button exports it directly", async () => {
+      stubEncoder(async () => ({ supported: false }));
+      const b = bar({ items: ["download"], download: { formats: ["opus", "midi"] } });
+      await settle();
+      const btn = button(b, /^Download MIDI$/);
+      expect(btn.hasAttribute("aria-haspopup")).toBe(false);
+      const download = vi.spyOn(b, "download").mockResolvedValue();
+      btn.click();
+      expect(download).toHaveBeenCalledWith("midi");
+    });
+
+    test("only Opus: the button is hidden (also after fit) unless supported", async () => {
+      const make = () => bar({ items: ["download"], download: { formats: ["opus"] } });
+      const display = (b: TransportBar) => b.el.querySelector<HTMLButtonElement>("button:not(.ml-more)")!.style.display;
+      stubEncoder(async () => ({ supported: false }));
+      const no = make();
+      await settle();
+      no.fit();
+      expect(display(no)).toBe("none");
+      stubEncoder(async () => ({ supported: true }));
+      const yes = make();
+      await settle();
+      expect(display(yes)).toBe("");
+      expect(button(yes, /^Download Opus$/)).toBeTruthy();
+    });
+  });
+
+  test("a download button in the ⋯ menu stays hidden after an export", async () => {
+    const b = bar({ items: ["download"], download: { formats: ["midi"], onExport: () => {} } });
+    const btn = button(b, /^Download MIDI$/);
+    btn.style.display = "none"; // as fit() leaves it
+    btn.dataset.overflow = "1";
+    await b.download("midi");
+    expect(btn.style.display).toBe("none");
   });
 
   test("the menu closes on a second click and on destroy", () => {
