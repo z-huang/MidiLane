@@ -1,6 +1,6 @@
 # Publishes the midilane library to npm.
 #
-# Release: bump "version" in package.json, commit, then push a matching tag:
+# Release: bump "version" in package.json, add its section to CHANGELOG.md, commit, then push a matching tag:
 #   git tag v0.2.0 && git push origin v0.2.0
 # The tag must equal the version. (The pattern is v[0-9]*, so the VS Code extension's vscode-v* tags don't trigger it.)
 # prepublishOnly runs `npm test` and `npm run build` before the upload.
@@ -40,6 +40,7 @@ jobs:
             echo "::error::tag ${GITHUB_REF_NAME} does not match package.json version ${version} (expected v${version})"
             exit 1
           fi
+          scripts/release-notes.sh CHANGELOG.md "$version"
 
       - run: npm ci
       # the patched worklet processor is generated from vendor/ and not committed
@@ -49,4 +50,6 @@ jobs:
       - name: GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --title "MidiLane ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag
+        run: |
+          scripts/release-notes.sh CHANGELOG.md "${GITHUB_REF_NAME#v}" > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" --title "MidiLane ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag

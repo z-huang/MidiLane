@@ -1,6 +1,6 @@
 {
   "name": "midilane",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Realtime in-browser MIDI playback (SpessaSynth) with configurable arrangement, piano-roll and waveform views. Built for presenting generated-MIDI experiment results.",
   "repository": {
     "type": "git",
@@ -27,6 +27,7 @@
     "skills",
     "README.md",
     "AGENTS.md",
+    "CHANGELOG.md",
     "THIRD-PARTY-NOTICES.txt"
   ],
   "sideEffects": false,

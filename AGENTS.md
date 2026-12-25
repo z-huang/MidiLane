@@ -80,8 +80,8 @@ docs/                   REQUIREMENTS.md (feature/status tracking: update it when
 
 ## Changelogs
 
-The VS Code extension and the macOS app have their own versions and changelogs (`vscode-extension/CHANGELOG.md`,
-`macos/CHANGELOG.md`), written for their users: what changed for them, no internals. A release needs a `## <version> (<date>)`
+The npm package (`CHANGELOG.md`), the VS Code extension (`vscode-extension/CHANGELOG.md`) and the macOS app
+(`macos/CHANGELOG.md`) have their own versions and changelogs, written for their users: what changed for them, no internals. A release needs a `## <version> (<date>)`
 section; its text becomes the GitHub release notes (`scripts/release-notes.sh`).
 
 ## Verify
