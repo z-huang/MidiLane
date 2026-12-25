@@ -14,5 +14,9 @@
 
 ## 0.1.1 (2026-12-22)
 
+- Two-finger scrolling moves both ways at once; a slanted swipe in the track list only scrolled up and down.
+
+## 0.1.0 (2026-12-22)
+
 - First release: tracks with a piano roll, falling notes, realtime playback with the bundled GeneralUser GS sound bank,
   mixer with level meters, and previews and thumbnails in Finder. Apple silicon and Intel, macOS 14 or later.
