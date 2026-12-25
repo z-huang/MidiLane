@@ -64,6 +64,13 @@ final class AppTests: XCTestCase {
         wcs.forEach { $0.canvas.layoutMode = .tracks }
         windows[0].makeKeyAndOrderFront(nil)
         settle()
+        // the empty toolbar over the top bar lets clicks through, so a right click opens the bar's menu
+        let bar = wcs[0].canvas.transport
+        for x in [100, bar.bounds.midX, bar.bounds.maxX - 100] {
+            let hit = windows[0].contentView?.superview?.hitTest(bar.convert(CGPoint(x: x, y: bar.bounds.midY), to: nil))
+            XCTAssertTrue(hit === bar, "\(x): \(String(describing: hit))")
+        }
+        XCTAssertEqual(bar.menu?.items.first?.title, "Customize Top Bar…")
         XCTAssertEqual(wcs[0].canvas.tabBarHeight, 0)
         windows[0].addTabbedWindow(windows[1], ordered: .above)
         for i in 0..<2 {
@@ -137,6 +144,28 @@ final class AppTests: XCTestCase {
             prefs.clipMode = c
             XCTAssertEqual(settings.clips.indexOfSelectedItem, ClipMode.allCases.firstIndex(of: c))
         }
+    }
+
+    func testTopBarWindow() throws {
+        let suite = "com.midilane.tests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let prefs = Preferences(defaults: defaults)
+        XCTAssertEqual(prefs.topBars, [:])
+        let wc = TopBarWindowController(prefs: prefs)
+        wc.editor.onChange?([.layout, .spacer, .spacer, .play])
+        XCTAssertEqual(Preferences(defaults: defaults).topBars, [.timeline: [.layout, .spacer, .spacer, .play]], "saved")
+        wc.kind = .falling
+        XCTAssertEqual(wc.editor.items, TopBarKind.falling.defaultItems)
+        wc.editor.onChange?([.play])
+        XCTAssertEqual(prefs.topBars, [.timeline: [.layout, .spacer, .spacer, .play], .falling: [.play]])
+        wc.kind = .timeline
+        XCTAssertEqual(wc.editor.items, [.layout, .spacer, .spacer, .play])
+        prefs.topBars[.timeline] = nil
+        XCTAssertEqual(wc.editor.items, TopBarKind.timeline.defaultItems)
+        defaults.set(["stop", "follow", "zoomIn"], forKey: "topBar")
+        XCTAssertEqual(prefs.topBars, [.timeline: [.stop, .follow], .falling: [.stop]], "saved by the build with one bar")
+        XCTAssertNotNil(NSApp.target(forAction: #selector(AppDelegate.customizeTopBar(_:))))
     }
 
     /// Regression: the app and its extensions said 1.0 whatever project.yml set.

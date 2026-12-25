@@ -3,9 +3,34 @@ import MidiLaneCore
 
 /// Built-in transport items (as in the web `TransportItem`), plus `layout` (segmented layout switch). `zoomToggle` is one
 /// button for whole song ⇄ readable zoom; its icon shows what a press does.
-public enum TransportItem: Equatable, Sendable {
+public enum TransportItem: String, Sendable {
     case play, stop, rewind, time, position, tempo, title, status, spacer, follow, zoomToggle, fit, zoomComfort, zoomIn, zoomOut,
          metronome, abLoop, sidebar, layout
+
+    /// Name in a menu.
+    public var label: String {
+        switch self {
+        case .play: "Play / Pause"
+        case .stop: "Stop"
+        case .rewind: "Back to Start"
+        case .time: "Time"
+        case .position: "Bar and Beat"
+        case .tempo: "Tempo"
+        case .title: "Song Title"
+        case .status: "Status"
+        case .spacer: "Space"
+        case .follow: "Follow Playhead"
+        case .zoomToggle: "Zoom (Whole Song ⇄ Readable)"
+        case .fit: "Zoom to Fit"
+        case .zoomComfort: "Readable Zoom"
+        case .zoomIn: "Zoom In"
+        case .zoomOut: "Zoom Out"
+        case .metronome: "Metronome"
+        case .abLoop: "A–B Loop"
+        case .sidebar: "Track Sidebar"
+        case .layout: "Layout Switch"
+        }
+    }
 }
 
 /// Play / stop / time toolbar (`.ml-transport`): 44 px, buttons 32 × 30, drawn by hand like the web CSS.
@@ -20,11 +45,8 @@ public final class TransportBar: NSView {
     /// Draw the panel background (off when hosted on a translucent titlebar).
     public var drawsBackground = true { didSet { needsDisplay = true } }
 
-    /// Layout switch segments and the selected one (the `layout` item).
-    public var layoutNames: [String] = [] { didSet { needsLayout = true } }
-    /// Shorter labels used when the bar is narrow.
-    public var layoutShortNames: [String] = [] { didSet { needsLayout = true } }
-    private var segLabels: [String] = []
+    /// Layouts of the switch (the `layout` item), shown as icons, and the selected one.
+    public var layouts: [CanvasLayout] = [] { didSet { needsLayout = true } }
     public var selectedLayout = 0 { didSet { needsDisplay = true } }
     public var onLayout: ((Int) -> Void)?
     /// Backs the `sidebar` item.
@@ -39,7 +61,9 @@ public final class TransportBar: NSView {
         var segment = -1
     }
     private var slots: [Slot] = []
-    private var hover: Int?
+    private var hover: Int? { didSet { holdWindow() } }
+    /// A button is held down.
+    private var pressing = false { didSet { holdWindow() } }
     /// Whether the zoom button currently shows the fitted state.
     private var shownFitted = true
     private var subs: [Subscription] = []
@@ -47,7 +71,7 @@ public final class TransportBar: NSView {
     private var statusText = ""
     private var tracking: NSTrackingArea?
 
-    public static let defaultItems: [TransportItem] = [.play, .stop, .time, .position, .title, .status, .metronome, .abLoop, .follow, .zoomToggle]
+    public static let defaultItems: [TransportItem] = [.play, .stop, .time, .position, .title, .status, .metronome, .follow, .zoomToggle]
 
     override public var isFlipped: Bool { true }
 
@@ -122,10 +146,14 @@ public final class TransportBar: NSView {
         case .tempo: return tempoText(t) == nil ? 0 : ceil(Text.width("000 BPM", digits)) + 12
         case .title, .spacer: return 0
         case .status: return statusText.isEmpty ? 0 : min(260, ceil(Text.width(statusText, theme.font(0.9))))
-        case .layout: return 0
+        case .layout: return Self.layoutSwitchWidth(layouts.count)
         default: return 32
         }
     }
+
+    static let segment: CGFloat = 32
+
+    static func layoutSwitchWidth(_ n: Int) -> CGFloat { CGFloat(n) * segment + CGFloat(max(0, n - 1)) * 2 + 6 }
 
     /// The layer redraws only on `needsDisplay` (`.onSetNeedsDisplay`, so the clock can redraw just its slots): a
     /// resize must ask for the new layout and a full redraw, or a live window resize keeps showing the old bar.
@@ -148,36 +176,29 @@ public final class TransportBar: NSView {
             switch item {
             case .follow, .zoomToggle, .fit, .zoomComfort, .zoomIn, .zoomOut: return viewport != nil || onZoom != nil && item != .follow && item != .zoomToggle
             case .sidebar: return sidebarVisible != nil
-            case .layout: return layoutNames.count > 1
+            case .layout: return layouts.count > 1
             default: return true
             }
         }
-        // Narrow windows: shorten the layout switch, then drop the least useful items until it fits
+        // Narrow windows: drop the least useful items until it fits
         // (the title keeps at least `minTitle` px when present).
-        let segF = theme.font(1.02)
         let minTitle: CGFloat = 60
-        var labels = layoutNames
-        func measure(_ vis: [TransportItem], _ labels: [String]) -> (widths: [CGFloat], seg: [CGFloat], need: CGFloat) {
-            let seg = labels.map { ceil(Text.width($0, segF)) + ($0.count <= 2 ? 16 : 24) }
-            var widths = vis.map { width(of: $0) }
-            if let i = vis.firstIndex(of: .layout) { widths[i] = seg.reduce(0, +) + CGFloat(max(0, seg.count - 1)) * 2 + 6 }
+        func measure(_ vis: [TransportItem]) -> (widths: [CGFloat], need: CGFloat) {
+            let widths = vis.map { width(of: $0) }
             let fixed = zip(vis, widths).filter { $0.0 != .title && $0.0 != .spacer }.map(\.1).reduce(0, +)
             let shown = vis.enumerated().filter { widths[$0.offset] > 0 || $0.element == .title || $0.element == .spacer }.count
             let need = leadingInset + 20 + fixed + CGFloat(max(0, shown - 1)) * gap + (vis.contains(.title) ? minTitle : 0)
-            return (widths, seg, need)
+            return (widths, need)
         }
-        var m = measure(visible, labels)
-        var drops: [TransportItem?] = [.tempo, .status, nil, .abLoop, .position, .zoomComfort, .metronome, .sidebar, .follow, .stop, .zoomToggle, .title]
+        var m = measure(visible)
+        var drops: [TransportItem] = [.tempo, .status, .rewind, .fit, .zoomComfort, .abLoop, .position, .metronome, .sidebar, .follow, .stop,
+                                       .zoomOut, .zoomIn, .zoomToggle, .title, .layout, .time]
         while m.need > bounds.width, !drops.isEmpty {
-            if let d = drops.removeFirst() {
-                visible.removeAll { $0 == d }
-            } else if !layoutShortNames.isEmpty {
-                labels = layoutShortNames
-            }
-            m = measure(visible, labels)
+            let d = drops.removeFirst()
+            visible.removeAll { $0 == d }
+            m = measure(visible)
         }
-        segLabels = labels
-        let widths = m.widths, segW = m.seg
+        let widths = m.widths
         let fixed = zip(visible, widths).filter { $0.0 != .title && $0.0 != .spacer }.map(\.1).reduce(0, +)
         let flexCount = visible.filter { $0 == .title || $0 == .spacer }.count
         let shown = visible.enumerated().filter { widths[$0.offset] > 0 || $0.element == .title || $0.element == .spacer }.count
@@ -191,9 +212,9 @@ public final class TransportBar: NSView {
             if item == .layout {
                 slots.append(Slot(item: .spacer, rect: CGRect(x: x, y: (h - 32) / 2, width: w, height: 32), segment: -2))
                 var sx = x + 3
-                for (k, sw) in segW.enumerated() {
-                    slots.append(Slot(item: .layout, rect: CGRect(x: sx, y: (h - 26) / 2, width: sw, height: 26), segment: k))
-                    sx += sw + 2
+                for k in layouts.indices {
+                    slots.append(Slot(item: .layout, rect: CGRect(x: sx, y: (h - 26) / 2, width: Self.segment, height: 26), segment: k))
+                    sx += Self.segment + 2
                 }
             } else {
                 let ih: CGFloat = [.time, .position, .tempo, .title, .status, .spacer].contains(item) ? h : 30
@@ -201,6 +222,10 @@ public final class TransportBar: NSView {
             }
             x += w + gap
         }
+    }
+
+    private func tip(_ s: Slot) -> String? {
+        s.item == .layout ? "\(layouts[s.segment].label) (⌘\(s.segment + 1))" : tip(s.item)
     }
 
     private func tip(_ item: TransportItem) -> String? {
@@ -268,14 +293,31 @@ public final class TransportBar: NSView {
             case .layout:
                 let on = s.segment == selectedLayout
                 if on {
-                    ctx.fillRoundRect(r.minX, r.minY, r.width, r.height, theme.radius, theme.selected)
+                    ctx.fillRoundRect(r.minX, r.minY, r.width, r.height, theme.radius, theme.accent.alpha(0.16))
                 } else if hover == i {
                     ctx.fillRoundRect(r.minX, r.minY, r.width, r.height, theme.radius, theme.hover)
                 }
-                Text.draw(segLabels[s.segment], x: r.midX, cy: r.midY, font: theme.font(1.02), color: on ? theme.text : theme.textDim, align: .center)
+                layouts[s.segment].icon.draw(in: ctx, center: CGPoint(x: r.midX, y: r.midY), color: on ? theme.accent : theme.textDim)
             default:
                 drawButton(ctx, s, i)
             }
+        }
+    }
+
+    static func icon(_ item: TransportItem, playing: Bool = false, fitted: Bool = true) -> Icon {
+        switch item {
+        case .play: playing ? .pause : .play
+        case .stop: .stop
+        case .rewind: .rewind
+        case .follow: .follow
+        case .zoomToggle: fitted ? .zoomIn : .zoomOut
+        case .fit: .fit
+        case .zoomComfort: .zoomComfort
+        case .zoomIn: .zoomIn
+        case .zoomOut: .zoomOut
+        case .metronome: .metronome
+        case .abLoop: .abLoop
+        default: .sidebar
         }
     }
 
@@ -290,20 +332,7 @@ public final class TransportBar: NSView {
         } else if hot {
             ctx.fillRoundRect(r.minX, r.minY, r.width, r.height, theme.radius, theme.hover)
         }
-        let icon: Icon = switch s.item {
-        case .play: player.isPlaying ? .pause : .play
-        case .stop: .stop
-        case .rewind: .rewind
-        case .follow: .follow
-        case .zoomToggle: shownFitted ? .zoomIn : .zoomOut
-        case .fit: .fit
-        case .zoomComfort: .zoomComfort
-        case .zoomIn: .zoomIn
-        case .zoomOut: .zoomOut
-        case .metronome: .metronome
-        case .abLoop: .abLoop
-        default: .sidebar
-        }
+        let icon = Self.icon(s.item, playing: player.isPlaying, fitted: shownFitted)
         let color = on ? theme.accent : theme.text.alpha(hot ? 1 : 0.85)
         if s.item == .abLoop, player.loopMark != nil {
             return Icon.drawLoopMarked(in: ctx, center: CGPoint(x: r.midX, y: r.midY), accent: theme.accent, rest: color)
@@ -330,13 +359,26 @@ public final class TransportBar: NSView {
         }
     }
 
+    /// The bar sits in the titlebar, where the system drags the window whatever view is under the pointer
+    /// (`mouseDownCanMoveWindow` doesn't help): pin the window while the pointer is on a button.
+    private func holdWindow() {
+        let movable = hover == nil && !pressing
+        if let window, window.isMovable != movable { window.isMovable = movable }
+    }
+
+    override public func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        pressing = false
+        hover = nil
+    }
+
     override public func mouseMoved(with event: NSEvent) {
         let i = slot(at: convert(event.locationInWindow, from: nil))
         if i != hover {
             hover = i
             needsDisplay = true
         }
-        ButtonTip.shared.hover(i.flatMap { tip(slots[$0].item) }, i.map { slots[$0].rect } ?? .null, of: self, theme: theme)
+        ButtonTip.shared.hover(i.flatMap { tip(slots[$0]) }, i.map { slots[$0].rect } ?? .null, of: self, theme: theme)
     }
 
     override public func mouseExited(with event: NSEvent) {
@@ -351,16 +393,20 @@ public final class TransportBar: NSView {
     override public var mouseDownCanMoveWindow: Bool { false }
 
     override public func mouseDown(with e: NSEvent) {
+        if let menu, e.modifierFlags.contains(.control) { return NSMenu.popUpContextMenu(menu, with: e, for: self) }
         guard let i = slot(at: convert(e.locationInWindow, from: nil)) else {
             window?.performDrag(with: e)
             return
         }
+        pressing = true
         ButtonTip.shared.press()
         needsDisplay = true
         activate(slots[i])
     }
 
     override public func mouseUp(with event: NSEvent) {
+        hover = slot(at: convert(event.locationInWindow, from: nil))
+        pressing = false
         needsDisplay = true
     }
 
@@ -397,7 +443,7 @@ public final class TransportBar: NSView {
         case .metronome: return toggle("Metronome")
         case .abLoop: return toggle("A–B loop")
         case .sidebar: return toggle("Track sidebar")
-        case .layout: return .toggle(layoutNames[s.segment], s.rect, on: s.segment == selectedLayout, role: .radioButton, press)
+        case .layout: return .toggle(layouts[s.segment].label, s.rect, on: s.segment == selectedLayout, role: .radioButton, press)
         case .time: return .text("Time", "\(formatTime(t)) of \(formatTime(player.duration))", s.rect)
         case .position: return positionText(t).map { .text("Bar and beat", $0, s.rect) }
         case .tempo: return tempoText(t).map { .text("Tempo", $0, s.rect) }

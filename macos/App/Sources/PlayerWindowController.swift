@@ -35,6 +35,9 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         centerWindowButtons()
         // changes when the tab bar appears or goes away
         layoutRectObserver = window.observe(\.contentLayoutRect) { [weak self] _, _ in self?.makeRoomForTabBar() }
+        let menu = NSMenu()
+        menu.addItem(withTitle: "Customize Top Bar…", action: #selector(AppDelegate.customizeTopBar(_:)), keyEquivalent: "")
+        canvas.transport.menu = menu
         canvas.onLayoutChange = { Preferences.shared.layout = $0 }
         canvas.detailHeight = CGFloat(prefs.rollHeight)
         canvas.onDetailResize = { Preferences.shared.rollHeight = Double($0) }
@@ -75,12 +78,9 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         canvas.clipMode = p.clipMode
         canvas.showPedals = p.showPedals
         canvas.velocityOpacity = p.velocityOpacity
+        canvas.topBars = p.topBars
         if player.soundBank != p.soundBank { player.soundBank = p.soundBank }
-        window?.appearance = switch p.themeMode {
-        case .auto: nil
-        case .dark: NSAppearance(named: .darkAqua)
-        case .light: NSAppearance(named: .aqua)
-        }
+        window?.appearance = p.themeMode.appearance
     }
 
     override func windowTitle(forDocumentDisplayName displayName: String) -> String { displayName }

@@ -4,6 +4,7 @@ import MidiLaneUI
 @main
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settings: SettingsWindowController?
+    private var topBar: TopBarWindowController?
     /// Shows the Open panel (replaced in tests).
     var openPanel: () -> Void = { NSDocumentController.shared.openDocument(nil) }
 
@@ -37,6 +38,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if settings == nil { settings = SettingsWindowController() }
         settings?.showWindow(nil)
         settings?.window?.makeKeyAndOrderFront(nil)
+    }
+
+    /// Starts with the bar of the layout in front.
+    @objc func customizeTopBar(_ sender: Any?) {
+        let front = (NSApp.mainWindow?.windowController as? PlayerWindowController)?.canvas.layoutMode
+        if topBar == nil { topBar = TopBarWindowController() }
+        if let front { topBar?.kind = TopBarKind(front) }
+        topBar?.showWindow(nil)
+        topBar?.window?.makeKeyAndOrderFront(nil)
     }
 
     @objc func openHelp(_ sender: Any?) {
@@ -115,6 +125,7 @@ enum MainMenu {
             item("Readable Zoom", #selector(PlayerWindowController.zoomReadable(_:)), "1", []),
             item("Follow Playhead", #selector(PlayerWindowController.toggleFollow(_:)), "f", []),
             .separator(),
+            item("Customize Top Bar…", #selector(AppDelegate.customizeTopBar(_:))),
             submenu("Clips", clips),
             item("Pedals", #selector(PlayerWindowController.togglePedals(_:))),
             item("Velocity as Opacity", #selector(PlayerWindowController.toggleVelocityOpacity(_:))),

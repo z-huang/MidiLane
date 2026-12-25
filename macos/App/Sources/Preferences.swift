@@ -48,6 +48,19 @@ final class Preferences {
         set { set(newValue, "velocityOpacity") }
     }
 
+    /// The top bars the user put together; a missing one is the default.
+    var topBars: [TopBarKind: [TransportItem]] {
+        get {
+            // an array: saved by a build with one bar for every layout
+            let shared = d.stringArray(forKey: "topBar")
+            let saved = d.dictionary(forKey: "topBar") as? [String: [String]]
+            return Dictionary(uniqueKeysWithValues: TopBarKind.allCases.compactMap { kind in
+                (saved?[kind.rawValue] ?? shared).map { (kind, $0.compactMap(TransportItem.init(rawValue:)).filter(kind.allItems.contains)) }
+            })
+        }
+        set { set(Dictionary(uniqueKeysWithValues: newValue.map { ($0.key.rawValue, $0.value.map(\.rawValue)) }), "topBar") }
+    }
+
     /// Height of the piano roll below the tracks. Read when a window opens; not broadcast (each window keeps its own).
     var rollHeight: Double {
         get { d.object(forKey: "rollHeight") as? Double ?? Double(MidiLaneView.defaultDetailHeight) }
@@ -79,5 +92,16 @@ final class Preferences {
     var soundBank: URL? {
         if bank == .custom, let u = customBankURL, FileManager.default.isReadableFile(atPath: u.path) { return u }
         return Self.bundledBankURL
+    }
+}
+
+extension ThemeMode {
+    /// nil: like the system.
+    var appearance: NSAppearance? {
+        switch self {
+        case .auto: nil
+        case .dark: NSAppearance(named: .darkAqua)
+        case .light: NSAppearance(named: .aqua)
+        }
     }
 }

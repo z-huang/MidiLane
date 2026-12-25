@@ -85,7 +85,7 @@ enum Text {
 
 /// Transport icons: the web library's 24×24 SVG icons, drawn at 16 px (stroke 2 → 1.33 px).
 public enum Icon: CaseIterable {
-    case play, pause, stop, rewind, loop, abLoop, zoomIn, zoomOut, zoomComfort, fit, follow, metronome, sidebar, close
+    case play, pause, stop, rewind, loop, abLoop, zoomIn, zoomOut, zoomComfort, fit, follow, metronome, sidebar, close, layoutTracks, layoutRoll, layoutFalling
 
     /// Draw centered in `rect` (16×16 by default) with `color`.
     func draw(in ctx: CGContext, center: CGPoint, color: RGBA, size: CGFloat = 16) {
@@ -174,6 +174,20 @@ public enum Icon: CaseIterable {
         case .sidebar:
             ctx.addRoundRect(3, 4, 18, 16, 2)
             line([(9, 4), (9, 20)])
+            ctx.strokePath()
+        case .layoutTracks: // track headers with a clip each
+            for y in [5, 12, 19] as [CGFloat] { line([(3, y), (4, y)]) }
+            line([(9, 5), (16, 5)]); line([(13, 12), (21, 12)]); line([(9, 19), (18, 19)])
+            ctx.strokePath()
+        case .layoutRoll: // keys on the left, notes beside them
+            ctx.addRoundRect(3, 3, 7, 18, 1.5)
+            line([(3, 9), (10, 9)]); line([(3, 15), (10, 15)])
+            line([(14, 6), (17, 6)]); line([(17, 12), (21, 12)]); line([(14, 18), (18, 18)])
+            ctx.strokePath()
+        case .layoutFalling: // keys at the bottom, notes above them
+            ctx.addRoundRect(3, 14, 18, 7, 1.5)
+            line([(9, 14), (9, 21)]); line([(15, 14), (15, 21)])
+            line([(6, 7), (6, 10)]); line([(12, 3), (12, 7)]); line([(18, 6), (18, 10)])
             ctx.strokePath()
         }
         ctx.restoreGState()

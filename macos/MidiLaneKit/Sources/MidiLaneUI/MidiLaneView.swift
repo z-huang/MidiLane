@@ -8,12 +8,12 @@ public enum CanvasLayout: String, CaseIterable, Sendable {
     case pianoRoll = "pianoroll"
     case falling
 
-    /// Label for narrow transport bars.
-    public var shortLabel: String {
+    /// Picture in the transport's layout switch.
+    var icon: Icon {
         switch self {
-        case .tracks: "Tracks"
-        case .pianoRoll: "Roll"
-        case .falling: "Fall"
+        case .tracks: .layoutTracks
+        case .pianoRoll: .layoutRoll
+        case .falling: .layoutFalling
         }
     }
 
@@ -101,8 +101,7 @@ public final class MidiLaneView: NSView {
         detailResizer.toolTip = "Drag to resize (double-click to reset)"
         detailResizer.onDrag = { [weak self] phase, dy in self?.resizeDetail(phase, dy) }
         detailResizer.onDoubleClick = { [weak self] in self?.setDetailHeight(Self.defaultDetailHeight) }
-        transport.layoutNames = CanvasLayout.allCases.map(\.label)
-        transport.layoutShortNames = CanvasLayout.allCases.map(\.shortLabel)
+        transport.layouts = CanvasLayout.allCases
         transport.onLayout = { [weak self] i in
             guard let self else { return }
             self.layoutMode = CanvasLayout.allCases[i]
@@ -182,8 +181,7 @@ public final class MidiLaneView: NSView {
         }
         // the song may have been loaded before this view was made (a document reads its file first)
         if viewport.duration == 0, !player.tracks.isEmpty { viewport.setDuration((arrangement ?? pianoRoll)?.contentEnd() ?? player.duration) }
-        fullItems = transportItems
-        transport.items = compact ? Self.compactItems : fullItems
+        applyTransportItems()
         transport.selectedLayout = CanvasLayout.allCases.firstIndex(of: layoutMode) ?? 0
         transport.onZoom = falling == nil ? nil : { [weak self] f in
             guard let fv = self?.falling else { return }
@@ -324,11 +322,14 @@ public final class MidiLaneView: NSView {
         return pr
     }
 
-    private var transportItems: [TransportItem] {
-        switch layoutMode {
-        case .falling: [.play, .stop, .time, .position, .tempo, .title, .status, .metronome, .abLoop, .zoomOut, .zoomIn]
-        default: [.play, .stop, .time, .position, .tempo, .title, .status, .metronome, .abLoop, .follow, .zoomToggle]
-        }
+    /// Transport items put together by the user (`TopBarEditor`); a kind that is missing has its default ones.
+    public var topBars: [TopBarKind: [TransportItem]] = [:] {
+        didSet { if topBars != oldValue { applyTransportItems() } }
+    }
+
+    private func applyTransportItems() {
+        fullItems = TopBarKind(layoutMode).transportItems(topBars[TopBarKind(layoutMode)])
+        transport.items = compact ? Self.compactItems : fullItems
     }
 
     /// The status is kept for errors (it drops out first when there is no room).

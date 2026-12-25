@@ -115,8 +115,11 @@ the GPU and redraws a few per frame, rasterized off the main thread; the same te
   E / Esc (piano roll), M / S (⌥S: exclusive solo), ⌘1–3 layouts, ⌘B sidebar, ⌥⌘M metronome. The letters work with
   Chinese / Japanese input sources too.
 - A–B loop: shift + drag on the ruler repeats that part (snaps to grid lines; ⌥ = freely), drag its edges to adjust,
-  shift + click clears it. Or press L (or the AB button) at the start, again at the end, and a third time to clear.
+  shift + click clears it. Or press L (or the A–B Loop button, which the top bar can be given) at the start, again at the end, and a third time to clear.
   `SongRenderer` jumps back on the audio thread, so laps keep time and it goes on in a hidden window.
+- Top bar: right-click it → Customize Top Bar… (also in the View menu) opens a window to drag items into, along and out of
+  it (`TopBarEditor`). Falling notes have a bar of their own, where the zoom item
+  is zoom out + in. A narrow window still leaves out what doesn't fit.
 - Scrolling sideways by hand during playback turns following off; F or the follow button turns it back on. While
   following, a mostly vertical swipe scrolls only vertically, so its sideways drift doesn't turn it off.
 - Follows the system appearance (or Settings → Appearance); track colors use the system color panel.

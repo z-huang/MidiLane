@@ -6,7 +6,7 @@ import MidiLaneUI
 // Renders a MidiLane layout to PNG (visual checks without launching the app). "tracks+pianoroll" = "tracks" with a
 // track selected (index, default 0) and its piano roll open.
 // usage: mlrender audio <file.mid> <out.raw> <bank.sf2> [seconds]   (what the app plays: 48 kHz float, left then right)
-// usage: mlrender <file.mid> <out.png> [tracks|tracks+pianoroll[:track]|pianoroll|falling|thumbnail] [width] [height] [time] [dark|light] [zoom] [compact]
+// usage: mlrender <file.mid> <out.png> [tracks|tracks+pianoroll[:track]|pianoroll|falling|thumbnail|topbar] [width] [height] [time] [dark|light] [zoom] [compact]
 
 let args = CommandLine.arguments
 guard args.count >= 3 else {
@@ -57,6 +57,19 @@ do {
         print("wrote \(out.path) (thumbnail \(Int(size.width))×\(Int(size.height)) pt)")
         exit(0)
     }
+    if args.count > 3, args[3] == "topbar" {
+        // The "Customize Top Bar" editor (MLBAR=falling: the falling notes' bar).
+        let kind = ProcessInfo.processInfo.environment["MLBAR"].flatMap(TopBarKind.init(rawValue:)) ?? .timeline
+        let editor = TopBarEditor(kind: kind, items: kind.defaultItems)
+        let window = NSWindow(contentRect: editor.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: themeMode == .light ? .aqua : .darkAqua)
+        window.contentView = editor
+        editor.displayIfNeeded()
+        guard let rep = editor.bitmapImageRepForCachingDisplay(in: editor.bounds) else { exit(1) }
+        editor.cacheDisplay(in: editor.bounds, to: rep)
+        try rep.representation(using: .png, properties: [:])!.write(to: out)
+        exit(0)
+    }
     let player = Player()
     let view = MidiLaneView(player: player, layout: layout)
     view.themeMode = themeMode
@@ -73,6 +86,10 @@ do {
     }
     view.layoutSubtreeIfNeeded()
     if zoomF != 1 { view.viewport.zoom(zoomF, anchor: time) }
+    // MLITEMS=play,title,layout: the top bar's items
+    if let items = ProcessInfo.processInfo.environment["MLITEMS"]?.split(separator: ",").compactMap({ TransportItem(rawValue: String($0)) }) {
+        view.topBars = [.timeline: items, .falling: items]
+    }
     // MLLOOP=2-4: with an A–B loop
     if let l = ProcessInfo.processInfo.environment["MLLOOP"]?.split(separator: "-").compactMap({ Double($0) }), l.count == 2 {
         player.setLoopRange(LoopRange(start: l[0], end: l[1]))
