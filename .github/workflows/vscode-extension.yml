@@ -1,6 +1,6 @@
 # Packages the VS Code extension (vscode-extension/) and publishes it to the VS Code Marketplace and Open VSX.
 #
-# Release: bump "version" in vscode-extension/package.json, commit, then push a matching tag:
+# Release: bump "version" in vscode-extension/package.json, add its section to vscode-extension/CHANGELOG.md, commit, then push a matching tag:
 #   git tag vscode-v0.1.0 && git push origin vscode-v0.1.0
 # The tag must equal the manifest version. The .vsix is also attached to a GitHub release for the tag.
 #
@@ -69,6 +69,7 @@ jobs:
             echo "::error::tag ${GITHUB_REF_NAME} does not match vscode-extension/package.json version ${version} (expected vscode-v${version})"
             exit 1
           fi
+          ../scripts/release-notes.sh CHANGELOG.md "$version"
 
       - name: Build and package
         id: pack
@@ -118,8 +119,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          ../scripts/release-notes.sh CHANGELOG.md "${{ needs.package.outputs.version }}" > "$RUNNER_TEMP/notes.md"
           gh release create "$GITHUB_REF_NAME" "${{ needs.package.outputs.vsix }}" \
-            --title "VS Code extension ${{ needs.package.outputs.version }}" --generate-notes --verify-tag
+            --title "VS Code extension ${{ needs.package.outputs.version }}" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
 
   publish-ovsx:
     needs: package

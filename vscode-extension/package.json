@@ -2,7 +2,7 @@
   "name": "midilane",
   "displayName": "MidiLane",
   "description": "Open .mid / .midi files in VS Code: tracks, piano roll and falling-notes views with realtime SoundFont playback (MidiLane).",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "publisher": "zionhuang",
   "author": { "name": "Zion Huang" },
   "license": "MIT",

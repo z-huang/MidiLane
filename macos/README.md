@@ -59,7 +59,8 @@ playhead). The opt-in soak test plays a file for a few seconds in the test runne
 
 `scripts/make-dmg.sh` builds the Release app (Apple silicon + Intel) and packs it into `build/MidiLane-<version>.dmg`.
 `.github/workflows/macos-app.yml` runs it on GitHub: a manual run uploads the `.dmg` as a workflow artifact, and a
-`macos-v<version>` tag (equal to `MARKETING_VERSION` in `project.yml`) also attaches it to a GitHub release.
+`macos-v<version>` tag (equal to `MARKETING_VERSION` in `project.yml`) also attaches it to a GitHub release,
+with the version's section of [CHANGELOG.md](CHANGELOG.md) as its notes.
 
 The app is ad-hoc signed and not notarized, so macOS blocks a downloaded copy the first time (System Settings →
 Privacy & Security → Open Anyway).

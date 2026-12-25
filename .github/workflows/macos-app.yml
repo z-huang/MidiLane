@@ -1,6 +1,6 @@
 # Builds the macOS app (macos/) and packs it into a .dmg.
 #
-# Release: bump MARKETING_VERSION in macos/project.yml, commit, then push a matching tag:
+# Release: bump MARKETING_VERSION in macos/project.yml, add its section to macos/CHANGELOG.md, commit, then push a matching tag:
 #   git tag macos-v0.1.0 && git push origin macos-v0.1.0
 # The tag must equal the version. The .dmg is attached to a GitHub release for the tag.
 #
@@ -59,6 +59,7 @@ jobs:
             echo "::error::tag ${GITHUB_REF_NAME} does not match MARKETING_VERSION ${version} in macos/project.yml (expected macos-v${version})"
             exit 1
           fi
+          if [ "$GITHUB_REF_TYPE" = tag ]; then scripts/release-notes.sh macos/CHANGELOG.md "$version"; fi
           echo "version=${version}" >> "$GITHUB_OUTPUT"
 
       # not from Homebrew: no prebuilt one for Intel Macs either
@@ -103,5 +104,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
+          scripts/release-notes.sh macos/CHANGELOG.md "$VERSION" > "$RUNNER_TEMP/notes.md"
           gh release create "$GITHUB_REF_NAME" "MidiLane-${VERSION}.dmg" \
-            --title "macOS app ${VERSION}" --generate-notes --verify-tag
+            --title "macOS app ${VERSION}" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag

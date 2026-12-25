@@ -78,6 +78,12 @@ docs/                   REQUIREMENTS.md (feature/status tracking: update it when
 - Track colors go through `BaseView.colorOf` → `trackColorOf` (function → track.color → trackColors → palette).
 - MIDI mute/solo work on synth channels (`MidiTrackData.channels`); see `Player.applyMixer`.
 
+## Changelogs
+
+The VS Code extension and the macOS app have their own versions and changelogs (`vscode-extension/CHANGELOG.md`,
+`macos/CHANGELOG.md`), written for their users: what changed for them, no internals. A release needs a `## <version> (<date>)`
+section; its text becomes the GitHub release notes (`scripts/release-notes.sh`).
+
 ## Verify
 
 ```bash
