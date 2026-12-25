@@ -1,4 +1,5 @@
-import { AudioEngine, Player, createMidiLane, mix, type ClipMode, type MidiLane, type ThemeInput } from "midilane";
+import { AudioEngine, Player, TransportBar, Viewport, applyThemeVars, createMidiLane, mix, resolveTheme, type ClipMode, type MidiLane, type ThemeInput } from "midilane";
+import { TopBarEditor, topBarOf, transportItems, type TopBarItem } from "./topbar";
 
 interface VsCodeApi {
   postMessage(msg: unknown): void;
@@ -8,7 +9,7 @@ interface VsCodeApi {
 declare function acquireVsCodeApi(): VsCodeApi;
 const vscode = acquireVsCodeApi();
 
-interface Config { theme: "auto" | "dark" | "light"; clipMode: ClipMode; soundFont: string }
+interface Config { theme: "auto" | "dark" | "light"; clipMode: ClipMode; topBar: unknown; soundFont: string }
 /** Per-editor state kept across webview reloads. */
 interface State { rollHeight?: number }
 
@@ -19,6 +20,11 @@ let config: Config | null = null;
 let file: { name: string; bytes: Uint8Array } | null = null;
 let ml: MidiLane | null = null;
 let player: Player | null = null;
+/** The top bar as shown. */
+let topBar: TopBarItem[] = [];
+let topBarEditor: TopBarEditor | null = null;
+/** Changes of the top bar not in the settings yet: until then, what the settings say is out of date. */
+let topBarSaves = 0;
 let state: State = (vscode.getState() as State | undefined) ?? {};
 
 function vsTheme(): "dark" | "light" {
@@ -85,6 +91,7 @@ async function loadFile() {
 function build() {
   if (!config || !player) return;
   ml?.destroy();
+  topBar = topBarOf(config.topBar);
   app.replaceChildren();
   ml = createMidiLane(app, {
     player,
@@ -104,13 +111,64 @@ function build() {
     pianoRoll: { velocityOpacity: true, height: state.rollHeight ?? 280 },
     transport: {
       position: "top",
-      items: ["play", "stop", "time", "position", "tempo", "spacer", "status", "metronome", "follow", "zoomToggle"], // whole song ⇄ zoomed in around the playhead (also the Z key)
+      items: transportItems(topBar),
     },
   });
+  // right-clicking the bar offers "Customize Top Bar…" (webview/context in package.json)
+  const bar = ml.transport!.el.parentElement!;
+  bar.dataset.vscodeContext = JSON.stringify({ webviewSection: "topBar", preventDefaultContextMenuItems: true });
   // no focus ring: the widget is the whole page and keeps focus for its shortcuts
   ml.root.style.boxShadow = "none";
   ml.root.focus({ preventScroll: true }); // keyboard shortcuts work right away
   syncBackground();
+}
+
+function setTopBar(items: TopBarItem[]) {
+  if (!ml || items.join() === topBar.join()) return;
+  topBar = items;
+  ml.setTransportItems(transportItems(items));
+  if (!items.includes("sidebar")) ml.setSidebar(true); // no other way to get it back
+}
+
+/** What an item looks like: taken from a real transport, with sample text. */
+function lookOf(item: TopBarItem): HTMLElement {
+  const bar = new TransportBar({
+    player: player!,
+    viewport: new Viewport(),
+    items: [item],
+    sidebar: { visible: () => false, toggle: () => {} },
+  });
+  const el = bar.el.firstElementChild!.cloneNode(true) as HTMLElement;
+  bar.destroy();
+  el.style.display = el.style.opacity = "";
+  el.classList.remove("ml-on", "ml-buffering");
+  el.removeAttribute("title");
+  if (item === "time") el.innerHTML = "<b>0:05.0</b> / 3:20.0";
+  const text = { position: "3.2", tempo: "120 BPM", title: "Song Title" }[item as string];
+  if (text) el.textContent = text;
+  return el;
+}
+
+function customizeTopBar() {
+  if (!ml || !config || topBarEditor) return;
+  topBarEditor = new TopBarEditor(topBar, {
+    look: lookOf,
+    onChange: (items) => {
+      topBarSaves++;
+      setTopBar(items ?? topBarOf(null));
+      vscode.postMessage({ type: "topBar", items });
+    },
+    onClose: () => {
+      topBarEditor = null;
+      ml?.root.focus({ preventScroll: true });
+    },
+  });
+  themeEditor();
+  topBarEditor.open();
+}
+
+function themeEditor() {
+  if (topBarEditor && config) applyThemeVars(topBarEditor.el, resolveTheme(themeOf(config)));
 }
 
 /** The page behind the widget (seen while it overscrolls) matches it. */
@@ -126,8 +184,17 @@ window.addEventListener("message", (e) => {
     if (!prev) return void loadFile();
     if (!ml) return;
     ml.setTheme(themeOf(config));
+    themeEditor();
+    if (topBarSaves === 0) {
+      setTopBar(topBarOf(config.topBar));
+      topBarEditor?.setItems(topBar);
+    }
     if (clipModeOf(prev) !== clipModeOf(config)) ml.arrangement?.update({ clipMode: clipModeOf(config) });
     syncBackground();
+  } else if (data?.type === "customizeTopBar") {
+    customizeTopBar();
+  } else if (data?.type === "topBarSaved") {
+    topBarSaves--; // the config follows
   } else if (data?.type === "file") {
     const bin = atob(data.base64 ?? "");
     const bytes = new Uint8Array(bin.length);
@@ -147,6 +214,7 @@ const themeObserver = new MutationObserver(() => {
   themeFrame = requestAnimationFrame(() => {
     if (ml && config?.theme === "auto") {
       ml.setTheme(themeOf(config));
+      themeEditor();
       syncBackground();
     }
   });

@@ -28,6 +28,14 @@
         "priority": "default"
       }
     ],
+    "commands": [
+      { "command": "midilane.customizeTopBar", "title": "Customize Top Bar…", "category": "MidiLane" }
+    ],
+    "menus": {
+      "commandPalette": [{ "command": "midilane.customizeTopBar", "when": "activeCustomEditorId == 'midilane.midiViewer'" }],
+      "editor/title": [{ "command": "midilane.customizeTopBar", "when": "activeCustomEditorId == 'midilane.midiViewer'", "group": "midilane" }],
+      "webview/context": [{ "command": "midilane.customizeTopBar", "when": "webviewId == 'midilane.midiViewer' && webviewSection == 'topBar'" }]
+    },
     "configuration": {
       "title": "MidiLane",
       "properties": {
@@ -48,6 +56,30 @@
           ],
           "default": "none",
           "description": "How notes are grouped into clip boxes in the track rows."
+        },
+        "midilane.topBar": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["sidebar", "rewind", "play", "stop", "time", "position", "tempo", "title", "metronome", "abLoop", "follow", "zoomToggle", "spacer"],
+            "enumDescriptions": [
+              "Show / hide the track sidebar",
+              "Back to the start",
+              "Play / pause",
+              "Stop",
+              "Time and length",
+              "Bar and beat",
+              "Tempo (BPM)",
+              "File name",
+              "Metronome",
+              "A–B loop at the playhead",
+              "Follow the playhead",
+              "Whole song / zoomed in",
+              "Flexible space (up to 3)"
+            ]
+          },
+          "default": ["play", "stop", "time", "position", "tempo", "spacer", "metronome", "follow", "zoomToggle"],
+          "markdownDescription": "What the top bar shows, from left to right. Easier by dragging: right-click the bar, or run [MidiLane: Customize Top Bar…](command:midilane.customizeTopBar) with a MIDI file open."
         },
         "midilane.soundFont": {
           "type": "string",

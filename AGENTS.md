@@ -43,13 +43,15 @@ vendor/                 patched SpessaSynth (upstream lib + core source, patches
 test/                   `npm test` (Vitest): core/ (MIDI, tempo, beat grid, metronome), audio/ (formats, progressive
                         loader, export; fixtures/audio + generate.sh), player/ (Player + engine on fake Web Audio),
                         ui/ (views, transport, shortcuts; happy-dom), *.test.mjs (the patched SpessaSynth worklet).
-                        support/: fake-audio (AudioContext, synth, sequencer, range-request fetch), fake-canvas, midi
+                        vscode/ (the extension's top bar dialog). support/: fake-audio (AudioContext, synth, sequencer, range-request fetch), fake-canvas, midi
                         (SMF builder), worklet (simulated AudioWorkletGlobalScope)
 macos/                  native macOS app (Swift, AppKit; no WebView), a port of the library, not a wrapper: MidiLaneKit
                         package (Core: SMF parser, TempoMap, MidiSong, Player; Synth: SpessaSynth ported to Swift, keep
                         it sounding like the vendored one; UI: the views drawn with CoreGraphics; mlrender: layout →
                         PNG, song → raw audio), App/ (NSDocument viewer), QuickLook/.
                         project.yml → `xcodegen generate`. When changing the web UI's look, keep macos/ in step
+vscode-extension/       VS Code extension: src/extension.ts (custom editor, settings, commands), webview/main.ts (the widget),
+                        webview/topbar.ts ("Customize Top Bar" dialog; keep in step with macos TopBarEditor)
 skills/midilane/        agent skill for people who use the library (`npx skills add z-huang/MidiLane`; also in the npm package):
                         SKILL.md (choosing a layout, which docs page to read, main pitfalls; keep it short) + assets/starter.html (CDN page). It sends
                         agents to docs/ for the options, so don't copy tables into it. Update it when a layout, a

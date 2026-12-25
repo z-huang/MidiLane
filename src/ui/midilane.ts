@@ -7,7 +7,7 @@ import type { BeatGridInput } from "../core/beatgrid";
 import { ArrangementView, type ArrangementViewOptions } from "./arrangement";
 import { PianoRollView, type PianoRollViewOptions } from "./pianoroll";
 import { FallingNotesView, type FallingNotesViewOptions } from "./fallingnotes";
-import { TransportBar, type TransportDownloadOptions, type TransportItem } from "./transport";
+import { TransportBar, type TransportDownloadOptions, type TransportItem, type TransportOptions } from "./transport";
 import { Viewport, type FollowMode } from "./viewport";
 import { applyThemeVars, resolveTheme, type Theme, type ThemeInput, type TrackColor } from "./theme";
 import { injectStyles } from "./styles";
@@ -250,6 +250,7 @@ export class MidiLane {
   readonly viewport: Viewport;
   readonly theme: Theme;
   transport: TransportBar | null = null;
+  private transportOptions?: TransportOptions;
   arrangement: ArrangementView | null = null;
   pianoRoll: PianoRollView | null = null;
   /** Present for the "falling" layout. */
@@ -316,7 +317,7 @@ export class MidiLane {
     this.transportPosition = cfg.position ?? "corner";
     this.userCorner = options.tracks?.corner;
     if (tc !== false) {
-      this.transport = new TransportBar({
+      this.transport = new TransportBar((this.transportOptions = {
         player: this.player,
         viewport: this.viewport,
         items: transportItemsFor(layout, cfg.items),
@@ -325,7 +326,7 @@ export class MidiLane {
         download: cfg.download,
         bufferingSpinner: cfg.bufferingSpinner,
         sidebar: layout === "falling" ? undefined : { visible: () => this.sidebarShown, toggle: () => this.toggleSidebar() },
-      });
+      }));
     }
     this.transportRow = h("div", { class: "ml-section", style: { display: "none" } });
     this.root.append(this.transportRow);
@@ -502,6 +503,18 @@ export class MidiLane {
     this.arrangement?.update(patch);
     this.pianoRoll?.update(patch);
     this.falling?.update(patch);
+    this.placeTransport();
+  }
+
+  /**
+   * Change the transport's items without rebuilding the widget. `undefined` = the layout's default items. The bar is
+   * made anew, so read {@link MidiLane.transport} again afterwards. Does nothing with `transport: false`.
+   */
+  setTransportItems(items?: (TransportItem | HTMLElement)[]): void {
+    if (!this.transport || !this.transportOptions) return;
+    this.transport.destroy();
+    this.transportOptions.items = transportItemsFor(this.options.layout ?? "tracks", items);
+    this.transport = new TransportBar(this.transportOptions);
     this.placeTransport();
   }
 

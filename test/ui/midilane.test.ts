@@ -636,3 +636,34 @@ describe("shortcuts with an input method or a non-Latin layout", () => {
     expect(toggle).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("setTransportItems", () => {
+  test("swaps the buttons in place, keeping the views, the zoom and runtime transport settings", async () => {
+    const ml = await widget({ layout: "pianoroll" });
+    const roll = ml.pianoRoll, row = ml.transport!.el.parentElement!;
+    ml.viewport.zoom(3);
+    const px = ml.viewport.pxPerSecond;
+    ml.transport!.tempoSource = "beats";
+    ml.setTransportItems(["stop", "abLoop", "play"]);
+    expect(buttons(ml)).toEqual(["Stop", "Loop: set start A at the playhead (L)", "Play / pause (space)"]);
+    expect([...row.children]).toEqual([ml.transport!.el]);
+    expect(ml.pianoRoll).toBe(roll);
+    expect(ml.viewport.pxPerSecond).toBe(px);
+    expect(ml.transport!.tempoSource).toBe("beats");
+    ml.setTransportItems();
+    expect(buttons(ml)).toHaveLength(4);
+  });
+
+  test("in the arrangement corner; nothing with transport: false; falling drops what it can't use", async () => {
+    const a = await widget();
+    a.setTransportItems(["play"]);
+    expect(a.root.querySelector(".ml-corner .ml-transport")).toBe(a.transport!.el);
+    expect(a.root.querySelectorAll(".ml-transport")).toHaveLength(1);
+    const b = await widget({ transport: false });
+    b.setTransportItems(["play"]);
+    expect(b.transport).toBeNull();
+    const c = await widget({ layout: "falling" });
+    c.setTransportItems(["play", "follow"]);
+    expect(buttons(c)).toEqual(["Play / pause (space)"]);
+  });
+});

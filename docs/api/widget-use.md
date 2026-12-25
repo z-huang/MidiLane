@@ -24,6 +24,7 @@ What you can do with a widget after `const ml = createMidiLane(…)`, and what i
 | `play() / pause() / toggle() / seek(t)` | Shortcuts to the player. |
 | `setDetailMode("selected" \| "all")` | `tracks+pianoroll` only. |
 | `setDetailOpen(bool)` / `detailOpen` | `tracks+pianoroll` only: show / hide the bottom roll (see `detailOpen` option); `detailOpen` is false in other layouts. |
+| `setTransportItems(items?)` | Change the transport's buttons at runtime (nothing = the layout's default). `ml.transport` is a new bar afterwards. |
 | `setSidebar(bool)` / `toggleSidebar()` / `sidebarVisible` | Show / hide the track sidebar (see `sidebar`). No-op in `falling`. |
 | `setTrackColor(id, color \| undefined)` | Change a track color (`undefined` = back to `trackColors` / palette). |
 | `setBeatGrid(input \| null)` | Set / clear explicit beat & downbeat times. |

@@ -4,11 +4,13 @@ import * as path from "node:path";
 const VIEW_TYPE = "midilane.midiViewer";
 
 export function activate(context: vscode.ExtensionContext): void {
+  const provider = new MidiEditorProvider(context);
   context.subscriptions.push(
-    vscode.window.registerCustomEditorProvider(VIEW_TYPE, new MidiEditorProvider(context), {
+    vscode.window.registerCustomEditorProvider(VIEW_TYPE, provider, {
       webviewOptions: { retainContextWhenHidden: true },
       supportsMultipleEditorsPerDocument: true,
     }),
+    vscode.commands.registerCommand("midilane.customizeTopBar", () => provider.customizeTopBar()),
   );
 }
 
@@ -20,7 +22,32 @@ class MidiDocument implements vscode.CustomDocument {
 }
 
 class MidiEditorProvider implements vscode.CustomReadonlyEditorProvider<MidiDocument> {
+  private readonly panels = new Set<vscode.WebviewPanel>();
+  /** Settings are written one after the other. */
+  private saving: Promise<void> = Promise.resolve();
+
   constructor(private readonly context: vscode.ExtensionContext) {}
+
+  /** Open the top bar dialog in the MIDI editor in front. */
+  customizeTopBar(): void {
+    const panel = [...this.panels].find((p) => p.active) ?? [...this.panels].find((p) => p.visible);
+    if (panel) void panel.webview.postMessage({ type: "customizeTopBar" });
+    else void vscode.window.showInformationMessage("MidiLane: open a MIDI file to customize the top bar.");
+  }
+
+  /** Save the top bar (undefined = default) where it is set now: in the workspace, else in the user settings. */
+  private saveTopBar(items: string[] | undefined): Promise<void> {
+    this.saving = this.saving.then(async () => {
+      const cfg = vscode.workspace.getConfiguration("midilane");
+      const inWorkspace = cfg.inspect("topBar")?.workspaceValue !== undefined;
+      try {
+        await cfg.update("topBar", items, inWorkspace ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global);
+      } catch (err) {
+        void vscode.window.showErrorMessage(`MidiLane: cannot save the top bar: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    });
+    return this.saving;
+  }
 
   openCustomDocument(uri: vscode.Uri): MidiDocument {
     return new MidiDocument(uri);
@@ -28,6 +55,7 @@ class MidiEditorProvider implements vscode.CustomReadonlyEditorProvider<MidiDocu
 
   async resolveCustomEditor(document: MidiDocument, panel: vscode.WebviewPanel): Promise<void> {
     const webview = panel.webview;
+    this.panels.add(panel);
     const media = vscode.Uri.joinPath(this.context.extensionUri, "media");
     const soundFont = resolveSoundFont(document.uri);
 
@@ -55,6 +83,7 @@ class MidiEditorProvider implements vscode.CustomReadonlyEditorProvider<MidiDocu
         type: "config",
         theme: cfg.get<string>("theme", "auto"),
         clipMode: cfg.get<string>("clipMode", "none"),
+        topBar: cfg.get<unknown>("topBar"),
         soundFont: soundFontUrl,
       });
     };
@@ -65,6 +94,12 @@ class MidiEditorProvider implements vscode.CustomReadonlyEditorProvider<MidiDocu
         if (msg?.type === "ready") {
           sendConfig();
           void sendFile();
+        } else if (msg?.type === "topBar") {
+          void this.saveTopBar(Array.isArray(msg.items) ? msg.items : undefined).then(() => {
+            if (!this.panels.has(panel)) return;
+            void webview.postMessage({ type: "topBarSaved" });
+            sendConfig(); // shows what was saved, also when that failed
+          });
         } else if (msg?.type === "error") {
           void vscode.window.showErrorMessage(`MidiLane: ${msg.message}`);
         }
@@ -89,13 +124,14 @@ class MidiEditorProvider implements vscode.CustomReadonlyEditorProvider<MidiDocu
 
     vscode.workspace.onDidChangeConfiguration(
       (e) => {
-        if (["theme", "clipMode"].some((k) => e.affectsConfiguration(`midilane.${k}`))) sendConfig();
+        if (["theme", "clipMode", "topBar"].some((k) => e.affectsConfiguration(`midilane.${k}`))) sendConfig();
       },
       undefined,
       disposables,
     );
 
     panel.onDidDispose(() => {
+      this.panels.delete(panel);
       clearTimeout(timer);
       disposables.forEach((d) => d.dispose());
     });

@@ -158,3 +158,4 @@ experiment results (model-generated MIDI) takes no UI work. Others should be abl
 | 2026-12-25 | macOS app: put the top bar together by dragging items in a window (right-click the bar, or View → Customize Top Bar…); the menus show the single keys (L, F, 1, M, S, E, arrows) |
 | 2026-12-25 | macOS app: the width of the track sidebar is remembered |
 | 2026-12-25 | Nothing is written above the track sidebar any more (the piano roll said "Tracks"), on the web, in VS Code and in the macOS app; `pianoRoll.sidebarCorner` puts your own content there (macOS: `MidiLaneView.sidebarCorner`) |
+| 2026-12-25 | VS Code extension: choose what the top bar shows by dragging items in a dialog (right-click the bar, the editor's `…` menu or the command palette), saved in the setting `midilane.topBar`; `MidiLane.setTransportItems()` changes the transport at runtime |
