@@ -97,9 +97,11 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     @objc func togglePlay(_ sender: Any?) { player.toggle() }
     @objc func stopPlayback(_ sender: Any?) { player.stop() }
     @objc func rewind(_ sender: Any?) { player.seek(0) }
-    @objc func skipBack(_ sender: Any?) { player.seek(player.currentTime - 5) }
-    @objc func skipForward(_ sender: Any?) { player.seek(player.currentTime + 5) }
+    @objc func skipBack(_ sender: Any?) { player.seek(player.currentTime - 2) }
+    @objc func skipForward(_ sender: Any?) { player.seek(player.currentTime + 2) }
     @objc func toggleMetronome(_ sender: Any?) { player.metronomeEnabled.toggle() }
+
+    @objc func markLoop(_ sender: Any?) { player.markLoop() }
 
     @objc func toggleFollow(_ sender: Any?) { canvas.viewport.toggleFollow() }
     @objc func toggleDetail(_ sender: Any?) { canvas.setDetailOpen(!canvas.detailOpen) }
@@ -143,6 +145,9 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
             item.title = player.isPlaying ? "Pause" : "Play"
         case #selector(toggleMetronome(_:)):
             item.state = player.metronomeEnabled ? .on : .off
+        case #selector(markLoop(_:)):
+            item.title = player.loopRange != nil ? "Clear Loop" : player.loopMark != nil ? "Set Loop End" : "Set Loop Start"
+            return !player.tracks.isEmpty
         case #selector(toggleFollow(_:)):
             item.state = canvas.viewport.follow != .off ? .on : .off
             return canvas.layoutMode != .falling

@@ -57,6 +57,7 @@ element to fill, `ml` the widget that `createMidiLane()` returned. All options: 
 - [Keep the playhead centred](#keep-the-playhead-centred)
 - [Pin the playhead at a different x (default follow mode)](#pin-the-playhead-at-a-different-x-default-follow-mode)
 - [Loop and slow down](#loop-and-slow-down)
+- [Practise a passage (A–B loop)](#practise-a-passage-ab-loop)
 - [Your own play button, seek bar and clock](#your-own-play-button-seek-bar-and-clock)
 - [React to playback (sync your own UI)](#react-to-playback-sync-your-own-ui)
 - [Build your own composition (custom layout)](#build-your-own-composition-custom-layout)
@@ -474,6 +475,19 @@ follow: "anchor", followAnchor: 0.4   // playhead settles at 40% of the width
 const ml = createMidiLane(el, { midi, loop: true });
 ml.player.playbackRate = 0.75;
 ```
+
+### Practise a passage (A–B loop)
+
+```ts
+const ml = createMidiLane(el, {
+  midi,
+  loopRange: { start: 12, end: 16 },                                         // seconds; optional
+  transport: { items: ["play", "stop", "time", "spacer", "abLoop"], position: "top" }, // A, B, clear
+});
+ml.player.on("looprange", ({ range }) => console.log(range));
+```
+
+Users can also set it with shift + drag on the ruler or the L key. See [A–B loop](api/widget-use.md#ab-loop).
 
 ### Your own play button, seek bar and clock
 

@@ -98,6 +98,7 @@ public final class PianoRollView: TimelineView {
         }
         ruler = TimelineSurface(host: self)
         ruler.useTiles { [weak self] ctx, frame, size in self?.drawRulerTile(ctx, frame, size) }
+        setUpRuler(ruler)
         keys.drawer = { [weak self] ctx, _ in self?.drawKeys(ctx, active: nil, pedals: nil) }
         keysOverlay.drawer = { [weak self] ctx, _ in
             guard let self else { return }
@@ -123,7 +124,7 @@ public final class PianoRollView: TimelineView {
                 self.onSidebarToggle?(true)
             }
         }
-        for v in [sbCorner, corner, ruler!, sbScroll, keys, keysOverlay, notesView!, overlay, legend, playhead, resizer, tooltip] as [NSView] {
+        for v in [sbCorner, corner, ruler!, sbScroll, keys, keysOverlay, notesView!, overlay, legend, loopBand, playhead, resizer, tooltip] as [NSView] {
             addSubview(v)
         }
         let keyClick = KeyClickView()
@@ -334,6 +335,8 @@ public final class PianoRollView: TimelineView {
         legend.needsLayout = true
         playhead.frame = CGRect(x: sw + kw, y: 0, width: w, height: rh + bodyH + ph)
         playhead.line.color = theme.playhead
+        loopBand.frame = playhead.frame
+        loopBand.rulerHeight = rh
         resizer.accent = theme.accent
         resizer.edge = sw == 0
         resizer.isHidden = notesOnly
@@ -362,6 +365,7 @@ public final class PianoRollView: TimelineView {
     }
 
     override func drawFrame(_ time: Double) {
+        placeLoop()
         let x = viewport.timeToX(time)
         playhead.place(x, visible: x >= -1 && x <= Double(playhead.bounds.width) + 1 && !player.tracks.isEmpty)
         let keys = activeKeys, pedals = activePedalMap

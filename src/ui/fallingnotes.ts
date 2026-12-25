@@ -428,6 +428,15 @@ export class FallingNotesView extends BaseView {
       }
     }
 
+    const loop = this.shownLoop;
+    if (loop) {
+      const bottom = Math.min(height, yOf(loop.start)), top = Math.max(0, yOf(loop.end ?? loop.start));
+      ctx.fillStyle = alpha(theme.accent, 0.09);
+      if (bottom > top) ctx.fillRect(0, top, width, bottom - top);
+      ctx.fillStyle = alpha(theme.accent, 0.6);
+      for (const t of loop.end === null ? [loop.start] : [loop.start, loop.end]) ctx.fillRect(0, Math.round(yOf(t)) - 1, width, 2);
+    }
+
     const t0 = time, t1 = time + this.lookahead;
     const active = new Map<number, string>();
     const showActive = (this.opts.highlightActive ?? true) && (this.player.playing || time > 0);

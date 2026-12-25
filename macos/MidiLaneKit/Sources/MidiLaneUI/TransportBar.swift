@@ -5,7 +5,7 @@ import MidiLaneCore
 /// button for whole song ⇄ readable zoom; its icon shows what a press does.
 public enum TransportItem: Equatable, Sendable {
     case play, stop, rewind, time, position, tempo, title, status, spacer, follow, zoomToggle, fit, zoomComfort, zoomIn, zoomOut,
-         metronome, sidebar, layout
+         metronome, abLoop, sidebar, layout
 }
 
 /// Play / stop / time toolbar (`.ml-transport`): 44 px, buttons 32 × 30, drawn by hand like the web CSS.
@@ -47,7 +47,7 @@ public final class TransportBar: NSView {
     private var statusText = ""
     private var tracking: NSTrackingArea?
 
-    public static let defaultItems: [TransportItem] = [.play, .stop, .time, .position, .title, .status, .metronome, .follow, .zoomToggle]
+    public static let defaultItems: [TransportItem] = [.play, .stop, .time, .position, .title, .status, .metronome, .abLoop, .follow, .zoomToggle]
 
     override public var isFlipped: Bool { true }
 
@@ -63,6 +63,7 @@ public final class TransportBar: NSView {
         subs.append(player.onPlayState.on { [weak self] _ in self?.needsDisplay = true })
         subs.append(player.onLoad.on { [weak self] in self?.needsLayout = true; self?.needsDisplay = true })
         subs.append(player.onMetronome.on { [weak self] _ in self?.needsDisplay = true })
+        subs.append(player.onLoop.on { [weak self] in self?.needsDisplay = true })
         subs.append(player.onStatus.on { [weak self] s in
             self?.statusText = s
             self?.needsLayout = true
@@ -166,7 +167,7 @@ public final class TransportBar: NSView {
             return (widths, seg, need)
         }
         var m = measure(visible, labels)
-        var drops: [TransportItem?] = [.tempo, .status, nil, .position, .zoomComfort, .metronome, .sidebar, .follow, .stop, .zoomToggle, .title]
+        var drops: [TransportItem?] = [.tempo, .status, nil, .abLoop, .position, .zoomComfort, .metronome, .sidebar, .follow, .stop, .zoomToggle, .title]
         while m.need > bounds.width, !drops.isEmpty {
             if let d = drops.removeFirst() {
                 visible.removeAll { $0 == d }
@@ -214,6 +215,7 @@ public final class TransportBar: NSView {
         case .zoomIn: "Zoom in (⌘ + scroll, pinch)"
         case .zoomOut: "Zoom out"
         case .metronome: "Metronome"
+        case .abLoop: player.loopRange != nil ? "Clear A–B loop (L)" : player.loopMark != nil ? "Loop: set end B at the playhead (L)" : "Loop: set start A at the playhead (L)"
         case .sidebar: "Show / hide track sidebar"
         default: nil
         }
@@ -225,6 +227,7 @@ public final class TransportBar: NSView {
         switch item {
         case .follow: return viewport.map { $0.follow != .off } ?? false
         case .metronome: return player.metronomeEnabled
+        case .abLoop: return player.loopRange != nil
         case .sidebar: return sidebarVisible?() ?? false
         default: return false
         }
@@ -298,9 +301,13 @@ public final class TransportBar: NSView {
         case .zoomIn: .zoomIn
         case .zoomOut: .zoomOut
         case .metronome: .metronome
+        case .abLoop: .abLoop
         default: .sidebar
         }
         let color = on ? theme.accent : theme.text.alpha(hot ? 1 : 0.85)
+        if s.item == .abLoop, player.loopMark != nil {
+            return Icon.drawLoopMarked(in: ctx, center: CGPoint(x: r.midX, y: r.midY), accent: theme.accent, rest: color)
+        }
         icon.draw(in: ctx, center: CGPoint(x: r.midX, y: r.midY), color: color)
     }
 
@@ -388,6 +395,7 @@ public final class TransportBar: NSView {
         case .zoomIn: return button("Zoom in")
         case .zoomOut: return button("Zoom out")
         case .metronome: return toggle("Metronome")
+        case .abLoop: return toggle("A–B loop")
         case .sidebar: return toggle("Track sidebar")
         case .layout: return .toggle(layoutNames[s.segment], s.rect, on: s.segment == selectedLayout, role: .radioButton, press)
         case .time: return .text("Time", "\(formatTime(t)) of \(formatTime(player.duration))", s.rect)
@@ -413,6 +421,7 @@ public final class TransportBar: NSView {
         case .zoomIn: if let onZoom { onZoom(1.5) } else { vp?.zoom(1.5, animate: true) }
         case .zoomOut: if let onZoom { onZoom(1 / 1.5) } else { vp?.zoom(1 / 1.5, animate: true) }
         case .metronome: player.metronomeEnabled.toggle()
+        case .abLoop: player.markLoop()
         case .sidebar: onSidebar?()
         case .layout:
             selectedLayout = s.segment

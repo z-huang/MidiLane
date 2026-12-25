@@ -24,13 +24,32 @@ In a widget it is `ml.player`.
 | `duration: number` | Max of MIDI end and audio ends. |
 | `playing: boolean` | True while playing, starting, or buffering. |
 | `playbackRate` | Speed. Audio tracks are resampled, so their pitch shifts. |
-| `loop: boolean` |  |
+| `loop: boolean` | Start over at the end of the song. |
+| `setLoopRange({ start, end } \| null)`, `loopRange` | Repeat a part of the song. See [A–B loop](#ab-loop). |
+| `markLoop(time?)`, `loopMark` | A–B loop with one button: set the start, set the end, clear. |
 | `beginScrub()`, `endScrub()`, `scrubbing` | Hold the sound while the user drags the playhead, so repeated `seek`s don't click. `endScrub()` resumes if it was playing; `playing` stays true meanwhile. The views use it for their own dragging. |
 | `buffering: boolean` | True while playback waits for audio at the playhead to load ([progressive loading](audio.md#progressive-loading)). |
 | `following: boolean` | True while paused but mirroring a linked player that plays ([`syncTime`](several-players.md)). |
 | `setMediaSession(info: boolean \| MediaSessionInfo)` | What the system's [media controls](widget-use.md#media-controls) show. `false` = off. The player that started last owns them. |
 | `previewNote(pitch, trackId?, velocity?)` | Audition a note with a track's instrument. |
 | `destroy()` |  |
+
+### A–B loop
+
+```ts
+player.setLoopRange({ start: 12, end: 16 });                                  // seconds
+player.setLoopRange({ start: player.barStart(t), end: player.barEnd(t) });    // the bar at t
+player.setLoopRange(null);                                                    // play on
+```
+
+- Playback that reaches the end goes on from the start. Playing from before the loop leads into it; playing or seeking
+  past its end goes to its start. `stop()` still rewinds to 0.
+- It works whether or not `loop` is on.
+- The ends may come in either order. A range shorter than 0.05 s counts as `null`.
+- `load()` replaces it: pass `loopRange` with the source to start with one. Exports ignore it, and
+  [`syncTime`](several-players.md) doesn't share it.
+- `markLoop()` is what the [`"abLoop"` button](transport.md#items) and the L key call. Between the first and the second call `loopMark`
+  is the start. In the views, users can also [drag the loop on the ruler](widget-use.md#ab-loop).
 
 ## Content
 
@@ -106,6 +125,7 @@ custom `workletUrl` MIDI lanes also give `null`, since only the bundled worklet 
 | `mixer` | `{ trackId, state }` |
 | `trackchange` | `{ trackId }` (color changed) |
 | `grid` | `{ beatGrid, beatSource }` (beat grid or beat source changed) |
+| `looprange` | `{ range, mark }` (A–B loop set, cleared, or its start marked) |
 | `metronome` | `{ metronome }` (settings changed) |
 | `tracks` | A track was changed at runtime. `{ tracks, added }`, `{ tracks, removed }`, `{ tracks, moved }`, or `{ tracks, replaced, previous }` (the new track object and the old one, same id) |
 | `notes` | `{ trackId, notes }` (appended at runtime) |
@@ -128,6 +148,8 @@ interface PlayerSource {
   parse?: ParseMidiOptions;
   trackOverrides?: Record<string | number, { name?, color?, meta?, muted?, solo?, gainDb?, trimDb?, pan? }>;
   beatGrid?: { beats?: number[]; downbeats?: number[]; beatsPerBar?: number; firstBar?: number };
+  beatSource?: "auto" | "midi" | "beats";
+  loopRange?: { start: number; end: number } | null;  // repeat this part (seconds)
   notes?: NoteTrackInput[];          // build the MIDI part from plain notes (ignored if `midi` is set)
   bpm?: number;                      // for `notes`; optional: without it rulers show seconds (MIDI written at 120)
   timeSignature?: [number, number];  // for `notes`; default [4, 4]

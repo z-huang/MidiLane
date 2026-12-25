@@ -215,6 +215,56 @@ final class PlayerEngineTests: XCTestCase {
         XCTAssertEqual(seeks, [0.5, 0, 0.4])
     }
 
+    func testLoopRange() throws {
+        let player = Player()
+        player.load(try song()) // 1 s
+        var changes = 0
+        let sub = player.onLoop.on { changes += 1 }
+        defer { sub.cancel() }
+        player.setLoopRange(.init(start: 0.75, end: 0.25))
+        XCTAssertEqual(player.loopRange, .init(start: 0.25, end: 0.75))
+        player.setLoopRange(.init(start: 0.5, end: 0.51))
+        XCTAssertNil(player.loopRange, "too short")
+        player.seek(0.25)
+        player.markLoop()
+        XCTAssertEqual(player.loopMark, 0.25)
+        player.seek(0.75)
+        player.markLoop()
+        XCTAssertNil(player.loopMark)
+        XCTAssertEqual(player.loopRange, .init(start: 0.25, end: 0.75))
+        XCTAssertEqual(changes, 4)
+        player.reload(try song())
+        XCTAssertNotNil(player.loopRange, "the file changed on disk")
+        player.load(try song())
+        XCTAssertNil(player.loopRange, "another song")
+    }
+
+    /// Plays a loop to the end of the song: it goes round instead of ending, and the clock stays inside.
+    func testPlaysTheLoop() throws {
+        let player = Player(soundBank: try TestBank.url())
+        player.load(try song())
+        player.setLoopRange(.init(start: 0.7, end: 1))
+        player.play()
+        XCTAssertTrue(waitUntil({ player.currentTime > 0.05 || player.statusText.hasPrefix("Audio error") }))
+        if player.statusText.hasPrefix("Audio error") { throw XCTSkip("no audio output: \(player.statusText)") }
+        XCTAssertLessThan(player.currentTime, 0.7, "leads into the loop")
+        XCTAssertTrue(waitUntil({ player.tick(); return player.currentTime > 0.75 }))
+        var laps = 0, last = 0.0
+        let sub = player.onTime.on { t in
+            if t < last { laps += 1 }
+            last = t
+            XCTAssertGreaterThan(t, 0.69)
+        }
+        let end = Date().addingTimeInterval(1.5)
+        while Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.01)); player.tick() }
+        sub.cancel()
+        XCTAssertTrue(player.isPlaying)
+        XCTAssertTrue((4...6).contains(laps), "\(laps) laps of 0.3 s in 1.5 s")
+        player.seek(0.1)
+        XCTAssertEqual(player.currentTime, 0.1, accuracy: 0.03)
+        player.pause()
+    }
+
     /// Regression: a reload dropped the colors picked for the tracks.
     func testReloadKeepsMixerColorsAndPosition() throws {
         let player = Player()

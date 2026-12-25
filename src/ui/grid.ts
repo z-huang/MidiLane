@@ -1,6 +1,6 @@
 import type { TempoMap } from "../core/tempo";
 import type { BeatGrid } from "../core/beatgrid";
-import { fontPx, type Theme } from "./theme";
+import { alpha, fontPx, type Theme } from "./theme";
 import type { Viewport } from "./viewport";
 import { formatTime } from "./canvas";
 
@@ -93,6 +93,19 @@ export function drawGrid(ctx: CanvasRenderingContext2D, grid: GridSpec, theme: T
     ctx.lineWidth = 1;
     ctx.stroke();
   }
+}
+
+/** Shade an A–B loop from `x0` to `x1` on a lane / note grid; with `x1` null only its start is marked. */
+export function drawLoopRange(ctx: CanvasRenderingContext2D, x0: number, x1: number | null, theme: Theme, width: number, height: number): void {
+  if (x1 !== null) {
+    const a = Math.max(0, x0), b = Math.min(width, x1);
+    if (b > a) {
+      ctx.fillStyle = alpha(theme.accent, 0.09);
+      ctx.fillRect(a, 0, b - a, height);
+    }
+  }
+  ctx.fillStyle = alpha(theme.accent, 0.5);
+  for (const x of x1 === null ? [x0] : [x0, x1]) if (x >= -1 && x <= width) ctx.fillRect(Math.round(x), 0, 1, height);
 }
 
 /** Draw a ruler (labels + ticks) into a canvas. */

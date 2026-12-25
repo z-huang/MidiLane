@@ -74,6 +74,10 @@ public final class SongRenderer: @unchecked Sendable {
     public var metronome = false { didSet { if !metronome { click = nil } } }
     /// Song position (seconds) of the next frame handed out.
     public var position: Double { isPlaying ? startTime + Double(frame - pending - startFrame) / synth.sampleRate : startTime }
+    /// Repeat this stretch (A–B loop, seconds): the block that reaches `end` goes on from `start`.
+    public var loop: (start: Double, end: Double)?
+    /// The loop as it was when it last went back to its start since `play`; nil before that.
+    public private(set) var lap: (start: Double, end: Double)?
     public var activeVoices: Int { synth.activeVoices }
     public var channelCount: Int { synth.channels.count }
 
@@ -120,6 +124,14 @@ public final class SongRenderer: @unchecked Sendable {
 
     /// Play from `time`: notes that sound are released, and every channel gets the state it has there.
     public func play(from time: Double) {
+        lap = nil
+        click = nil
+        go(to: time, late: 0)
+    }
+
+    /// Go on from `time`, `late` seconds of which are over already (a loop's end falls inside a block): what starts
+    /// at `time` still sounds, and the laps don't get longer.
+    private func go(to time: Double, late: Double) {
         synth.reset(.gs)
         next = 0
         // everything before `time` except notes
@@ -129,10 +141,9 @@ public final class SongRenderer: @unchecked Sendable {
             next += 1
         }
         nextClick = clicks.firstIndex { $0.time >= time } ?? clicks.count
-        click = nil
         pending = 0
         startFrame = frame
-        startTime = time
+        startTime = time + late
         synthStart = synth.time
         isPlaying = true
         quietBlocks = 0
@@ -192,7 +203,13 @@ public final class SongRenderer: @unchecked Sendable {
         left.update(repeating: 0, count: blockSize)
         right.update(repeating: 0, count: blockSize)
         if isPlaying {
-            let now = startTime + (synth.time - synthStart)
+            var now = startTime + (synth.time - synthStart)
+            if let l = loop, l.end > l.start, now >= l.end {
+                let late = min(now - l.end, Double(blockSize) / synth.sampleRate)
+                go(to: l.start, late: late)
+                lap = l
+                now = l.start + late
+            }
             while next < events.count, events[next].time < now {
                 send(events[next])
                 next += 1
@@ -212,7 +229,8 @@ public final class SongRenderer: @unchecked Sendable {
         for i in 0..<blockSize {
             let t = from + Double(i) / synth.sampleRate
             while nextClick < clicks.count, clicks[nextClick].time <= t {
-                if metronome { click = (clicks[nextClick].accent, 0) }
+                // the beat on the loop's end belongs to the next lap
+                if metronome, clicks[nextClick].time < (loop?.end ?? .infinity) - 1e-6 { click = (clicks[nextClick].accent, 0) }
                 nextClick += 1
             }
             guard let c = click else { continue }

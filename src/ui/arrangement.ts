@@ -300,7 +300,7 @@ export class ArrangementView extends BaseView {
     this.bindResizer();
     this.root.append(this.top, this.body, this.playheadClip, this.resizer);
     this.syncResizer();
-    this.bindTimeline(this.rulerWrap, { scrub: true });
+    this.bindRuler(this.rulerWrap);
     this.renderCorner();
   }
 
@@ -580,6 +580,7 @@ export class ArrangementView extends BaseView {
     ctx.fillStyle = theme.lane;
     ctx.fillRect(0, 0, width, height);
     if (this.opts.showGrid !== false) drawGrid(ctx, this.grid, theme, 0, height, this.opts.gridDetail);
+    this.drawLoop(ctx, width, height);
     const inaudible = !this.player.isAudible(track.id);
     const selected = track.id === this.selectedId;
     const shown = this.shownClips(row);

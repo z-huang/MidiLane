@@ -373,7 +373,7 @@ export class PianoRollView extends BaseView {
     this.bindSidebarResizer();
     this.root.append(top, this.body, this.legend, this.playheadClip, this.sbResizer);
 
-    this.bindTimeline(this.rulerWrap, { scrub: true });
+    this.bindRuler(this.rulerWrap);
     this.bindTimeline(this.gridWrap, {
       panY: (dy) => {
         const maxScroll = Math.max(0, this.rowCount * this.rowH - this.bodyH);
@@ -893,6 +893,7 @@ export class PianoRollView extends BaseView {
       ctx.fillRect(0, height, width, ph);
     }
     if (this.opts.showGrid !== false) drawGrid(ctx, this.grid, theme, 0, height + ph, this.opts.gridDetail);
+    this.drawLoop(ctx, width, height + ph);
     this.stepEmphasis();
     ctx.save();
     ctx.beginPath();

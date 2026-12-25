@@ -77,6 +77,40 @@ final class AppTests: XCTestCase {
         XCTAssertEqual(wcs[0].canvas.tabBarHeight, 0)
     }
 
+    /// The menu shows the keys the window handles itself: each press must act once, not in both places.
+    func testSingleKeysInTheMenuActOnce() throws {
+        let doc = try MidiDocument(contentsOf: try temporarySong(), ofType: "public.midi-audio")
+        defer { doc.close() }
+        doc.makeWindowControllers()
+        let wc = try XCTUnwrap(doc.windowControllers.first as? PlayerWindowController)
+        let window = try XCTUnwrap(wc.window), player = doc.player
+        wc.canvas.layoutMode = .tracks
+        window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(wc.canvas)
+        func event(_ c: String, _ code: UInt16, _ mods: NSEvent.ModifierFlags = []) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: mods, timestamp: 0, windowNumber: window.windowNumber,
+                                           context: nil, characters: c, charactersIgnoringModifiers: c, isARepeat: false, keyCode: code))
+        }
+        player.seek(5)
+        NSApp.sendEvent(try event("l", 37))
+        XCTAssertEqual(player.loopMark, 5)
+        XCTAssertNil(player.loopRange)
+        NSApp.sendEvent(try event(String(UnicodeScalar(NSRightArrowFunctionKey)!), 124, [.function, .numericPad]))
+        XCTAssertEqual(player.currentTime, 7)
+        let follow = wc.canvas.viewport.follow
+        NSApp.sendEvent(try event("f", 3))
+        XCTAssertNotEqual(wc.canvas.viewport.follow, follow)
+        let open = wc.canvas.detailOpen
+        NSApp.sendEvent(try event("e", 14))
+        XCTAssertNotEqual(wc.canvas.detailOpen, open)
+
+        let menu = MainMenu.build()
+        XCTAssertFalse(menu.performKeyEquivalent(with: try event("l", 37)), "left to the focused view")
+        let keys = menu.items.flatMap { $0.submenu?.items ?? [] }.filter { !$0.keyEquivalent.isEmpty }
+            .map { "\($0.keyEquivalentModifierMask.rawValue) \($0.keyEquivalent)" }
+        XCTAssertEqual(Set(keys).count, keys.count, "a shortcut is used twice")
+    }
+
     /// Regression: clicking the Dock icon without windows opened two Open panels (AppKit adds one after `true`).
     func testReopenShowsOnePanel() {
         let delegate = AppDelegate()

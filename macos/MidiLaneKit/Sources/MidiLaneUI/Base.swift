@@ -44,6 +44,10 @@ final class TimelineSurface: CanvasView {
     var panY: ((CGFloat) -> Bool)?
     /// Called on mouse moves (nil point = exited).
     var onHover: ((CGPoint?, NSEvent) -> Void)?
+    /// The ruler: shift + drag sets the A–B loop, its edges can be dragged, shift + click clears it.
+    var setsLoop = false
+    /// A press that sets the loop: the edge that stays, and whether it is a new loop.
+    private var loopPress: (fixed: Double, x: CGFloat, new: Bool)?
     private var scrubbing = false
     /// Where the seeking press started (nil = not one); a drag from there scrubs.
     private var pressX: CGFloat?
@@ -126,6 +130,7 @@ final class TimelineSurface: CanvasView {
         window?.makeFirstResponder(host.firstResponderTarget)
         pressX = nil
         let x = convert(e.locationInWindow, from: nil).x
+        if pressLoop(x, e) { return }
         let t = host.viewport.xToTime(Double(x))
         if onClick?(t, e) == true { return }
         guard seeks, host.clickToSeek else { return }
@@ -133,7 +138,46 @@ final class TimelineSurface: CanvasView {
         host.player.seek(t)
     }
 
+    /// Which edge of the A–B loop is under `x`: 0 = start, 1 = end.
+    func loopEdge(at x: CGFloat) -> Int? {
+        guard setsLoop, let r = host.player.loopRange else { return nil }
+        let d = [r.start, r.end].map { abs(CGFloat(host.viewport.timeToX($0)) - x) }
+        let i = d[1] <= d[0] ? 1 : 0
+        return d[i] <= 6 ? i : nil
+    }
+
+    private func pressLoop(_ x: CGFloat, _ e: NSEvent) -> Bool {
+        guard setsLoop, !host.player.tracks.isEmpty else { return false }
+        if e.modifierFlags.contains(.shift) {
+            loopPress = (host.loopTime(at: x, snap: !e.modifierFlags.contains(.option)), x, true)
+        } else if let i = loopEdge(at: x), let r = host.player.loopRange {
+            loopPress = (i == 0 ? r.end : r.start, x, false)
+        } else {
+            return false
+        }
+        host.viewport.interacting = true // the timeline stays put under the pointer while playing
+        return true
+    }
+
+    private func dragLoop(_ e: NSEvent) {
+        guard let p = loopPress else { return }
+        let x = convert(e.locationInWindow, from: nil).x
+        guard host.loopPreview != nil || abs(x - p.x) >= 3 else { return }
+        let t = host.loopTime(at: x, snap: !e.modifierFlags.contains(.option))
+        host.loopPreview = LoopRange(start: min(p.fixed, t), end: max(p.fixed, t))
+    }
+
+    private func dropLoop() {
+        guard let p = loopPress else { return }
+        loopPress = nil
+        host.viewport.interacting = false
+        let range = host.loopPreview
+        host.loopPreview = nil
+        if range != nil || p.new { host.player.setLoopRange(range) } // shift + click clears
+    }
+
     override func mouseDragged(with e: NSEvent) {
+        if loopPress != nil { return dragLoop(e) }
         guard let pressX else { return }
         let x = convert(e.locationInWindow, from: nil).x
         if !scrubbing {
@@ -148,6 +192,7 @@ final class TimelineSurface: CanvasView {
     }
 
     override func mouseUp(with e: NSEvent) {
+        if loopPress != nil { return dropLoop() }
         pressX = nil
         guard scrubbing else { return }
         scrubbing = false
@@ -186,6 +231,66 @@ final class PlayheadView: NSView {
         ctx.closePath()
         ctx.setFill(color)
         ctx.fillPath()
+    }
+}
+
+/// The A–B loop over a timeline: a band on the ruler and a lighter one on the lanes below (or on falling notes).
+/// Only moves its parts, so it costs nothing while the view scrolls.
+final class LoopBand: NSView {
+    var rulerHeight: CGFloat = 0
+    var accent = RGBA.white {
+        didSet {
+            guard accent != oldValue else { return }
+            rulerFill.color = accent.alpha(0.2)
+            fill.color = accent.alpha(0.09)
+            rulerEdges.forEach { $0.color = accent }
+            edges.forEach { $0.color = accent.alpha(0.5) }
+        }
+    }
+    private let rulerFill = LineView(), fill = LineView()
+    private let rulerEdges = [LineView(), LineView()], edges = [LineView(), LineView()]
+
+    override var isFlipped: Bool { true }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.masksToBounds = true
+        isHidden = true
+        for v in [rulerFill, fill] + rulerEdges + edges { addSubview(v) }
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    /// `b` nil: only the start is marked.
+    private func parts(_ b: Double?) {
+        isHidden = false
+        for v in [rulerFill, fill, rulerEdges[1], edges[1]] { v.isHidden = b == nil }
+    }
+
+    /// Time runs to the right: from x = `a` to `b`.
+    func place(x a: Double, _ b: Double?) {
+        parts(b)
+        let h = bounds.height, rh = rulerHeight
+        let x0 = max(-4, min(CGFloat(a), bounds.width + 4)).rounded(), x1 = max(-4, min(CGFloat(b ?? a), bounds.width + 4)).rounded()
+        rulerFill.frame = CGRect(x: x0, y: 0, width: x1 - x0, height: rh)
+        rulerEdges[0].frame = CGRect(x: x0, y: 0, width: 2, height: rh)
+        rulerEdges[1].frame = CGRect(x: x1 - 2, y: 0, width: 2, height: rh)
+        fill.frame = CGRect(x: x0, y: rh, width: x1 - x0, height: max(0, h - rh))
+        edges[0].frame = CGRect(x: x0, y: rh, width: 1, height: max(0, h - rh))
+        edges[1].frame = CGRect(x: x1, y: rh, width: 1, height: max(0, h - rh))
+    }
+
+    /// Time runs up (falling notes): from y = `a` up to `b`.
+    func place(y a: Double, _ b: Double?) {
+        parts(b)
+        let w = bounds.width, h = bounds.height
+        let y0 = max(-4, min(CGFloat(a), h + 4)).rounded(), y1 = max(-4, min(CGFloat(b ?? a), h + 4)).rounded()
+        fill.frame = CGRect(x: 0, y: y1, width: w, height: y0 - y1)
+        edges[0].frame = CGRect(x: 0, y: y0 - 1, width: w, height: 2)
+        edges[1].frame = CGRect(x: 0, y: y1 - 1, width: w, height: 2)
     }
 }
 
@@ -318,6 +423,7 @@ public class TimelineView: NSView {
         subs.append(viewport.onChange.on { [weak self] in self?.viewportChanged() })
         subs.append(player.onLoad.on { [weak self] in self?.handleLoad() })
         subs.append(player.onMixer.on { [weak self] in self?.mixerChanged() })
+        subs.append(player.onLoop.on { [weak self] in self?.placeLoop() })
         subs.append(player.onTrackColor.on { [weak self] _ in self?.colorsChanged() })
         subs.append(player.onTime.on { [weak self] t in self?.handleTime(t) })
         subs.append(player.onPlayState.on { [weak self] _ in
@@ -332,6 +438,40 @@ public class TimelineView: NSView {
     public func detach() {
         subs = []
         viewport.detach(self)
+    }
+
+    // MARK: A–B loop
+
+    let loopBand = LoopBand()
+    /// The loop being dragged out, shown instead of the player's until it is dropped.
+    var loopPreview: LoopRange? { didSet { if loopPreview != oldValue { placeLoop() } } }
+
+    /// What to show of the loop: `end` is nil while only its start is marked.
+    var shownLoop: (start: Double, end: Double?)? {
+        if let r = loopPreview ?? player.loopRange { return (r.start, r.end) }
+        return player.loopMark.map { ($0, nil) }
+    }
+
+    /// Move the band to where the loop is now.
+    func placeLoop() {
+        guard let l = shownLoop else { return loopBand.isHidden = true }
+        loopBand.accent = theme.accent
+        loopBand.place(x: viewport.timeToX(l.start), l.end.map(viewport.timeToX))
+    }
+
+    /// Time at `x` for a loop's edge, on a grid line if one is near.
+    func loopTime(at x: CGFloat, snap: Bool) -> Double {
+        var x = Double(x)
+        if snap, let l = grid(width: viewport.width).lines.min(by: { abs($0.x - x) < abs($1.x - x) }), abs(l.x - x) < 7 { x = l.x }
+        return max(0, min(viewport.xToTime(x), player.duration))
+    }
+
+    /// Let `ruler` set the loop.
+    func setUpRuler(_ ruler: TimelineSurface) {
+        ruler.setsLoop = true
+        ruler.onHover = { [weak ruler] p, _ in
+            (p.flatMap { ruler?.loopEdge(at: $0.x) } == nil ? NSCursor.arrow : .resizeLeftRight).set()
+        }
     }
 
     var unit: TimeUnit { player.hasBars ? .bars : .seconds }

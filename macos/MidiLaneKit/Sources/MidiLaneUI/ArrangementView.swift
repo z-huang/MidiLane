@@ -87,6 +87,7 @@ public final class ArrangementView: TimelineView {
         corner.drawer = { [weak self] ctx, rect in self?.drawCorner(ctx, rect) }
         ruler = TimelineSurface(host: self)
         ruler.useTiles { [weak self] ctx, frame, size in self?.drawRulerTile(ctx, frame, size) }
+        setUpRuler(ruler)
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
         scroll.hasHorizontalScroller = false
@@ -108,6 +109,7 @@ public final class ArrangementView: TimelineView {
         addSubview(corner)
         addSubview(ruler)
         addSubview(scroll)
+        addSubview(loopBand)
         addSubview(playhead)
         addSubview(resizer)
         rebuild()
@@ -226,6 +228,8 @@ public final class ArrangementView: TimelineView {
         viewport.reportWidth(self, contentW)
         playhead.frame = CGRect(x: hw, y: 0, width: max(0, w - hw), height: min(h, rh + y))
         playhead.line.color = theme.playhead
+        loopBand.frame = playhead.frame
+        loopBand.rulerHeight = rh
         resizer.accent = theme.accent
         resizer.edge = hw == 0
         resizer.frame = hw == 0 ? CGRect(x: 0, y: 0, width: 8, height: h) : CGRect(x: hw - 4, y: 0, width: 7, height: h)
@@ -285,6 +289,7 @@ public final class ArrangementView: TimelineView {
     }
 
     override func drawFrame(_ time: Double) {
+        placeLoop()
         let x = viewport.timeToX(time)
         playhead.place(x, visible: x >= -1 && x <= Double(playhead.bounds.width) + 1 && !player.tracks.isEmpty)
     }

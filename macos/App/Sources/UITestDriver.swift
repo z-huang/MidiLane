@@ -64,13 +64,13 @@ final class UITestDriver {
         window.sendEvent(mouse(.leftMouseDown, p, clicks: clicks, mods: mods))
     }
 
-    func drag(_ a: CGPoint, _ b: CGPoint, steps: Int = 8) {
+    func drag(_ a: CGPoint, _ b: CGPoint, steps: Int = 8, mods: NSEvent.ModifierFlags = []) {
         for i in 1...steps {
             let t = CGFloat(i) / CGFloat(steps)
-            NSApp.postEvent(mouse(.leftMouseDragged, CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)), atStart: false)
+            NSApp.postEvent(mouse(.leftMouseDragged, CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t), mods: mods), atStart: false)
         }
-        NSApp.postEvent(mouse(.leftMouseUp, b), atStart: false)
-        window.sendEvent(mouse(.leftMouseDown, a))
+        NSApp.postEvent(mouse(.leftMouseUp, b, mods: mods), atStart: false)
+        window.sendEvent(mouse(.leftMouseDown, a, mods: mods))
     }
 
     func scroll(_ p: CGPoint, dx: Int32 = 0, dy: Int32 = 0, mods: CGEventFlags = []) {
@@ -184,6 +184,17 @@ final class UITestDriver {
         step("key-z-zooms-in", wait: 0.6) { self.key("z", code: 6) }
         step("key-z-fits", wait: 0.6) { self.key("z", code: 6) }
         step("ruler-click-seek") { self.click(CGPoint(x: self.headerW + 500, y: self.top + 15)) }
+        step("shift-drag-ruler-loops") {
+            let y = self.top + 15
+            self.drag(CGPoint(x: self.headerW + 200, y: y), CGPoint(x: self.headerW + 400, y: y), mods: .shift)
+        }
+        step("loop-play", wait: 1.5) { self.key(" ", code: 49) }
+        step("key-l-clears-loop") {
+            self.key(" ", code: 49)
+            self.key("l", code: 37)
+        }
+        step("key-l-marks-start") { self.key("l", code: 37) }
+        step("loop-cleared") { self.canvas.player.setLoopRange(nil) }
         step("probe") {
             for x in [self.headerW - 4, self.headerW - 1, self.headerW + 2] {
                 let v = self.window.contentView?.hitTest(self.wp(CGPoint(x: x, y: 300)))

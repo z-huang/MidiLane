@@ -20,6 +20,7 @@ someEl.append(tb.el);
 | `"status"` | Loading progress, buffering, errors. |
 | `"spacer"` | Pushes what follows to the right. |
 | `"loop"`, `"metronome"`, `"follow"` | Toggles. |
+| `"abLoop"` | [A–B loop](player.md#ab-loop): press at the start, press at the end, press to clear. |
 | `"zoomToggle"` | Whole song ⇄ readable zoom around the playhead. [Details](#zoom-buttons) |
 | `"zoomIn"`, `"zoomOut"`, `"fit"`, `"zoomComfort"` | Zoom. |
 | `"download"` | Export as WAV, MP3, Opus or MIDI. [Details](#download) |

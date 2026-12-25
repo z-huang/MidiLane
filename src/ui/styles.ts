@@ -26,6 +26,8 @@ const CSS = /* css */ `
 .ml-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;min-width:30px;padding:0 8px;border:0;border-radius:var(--ml-radius);background:transparent;color:var(--ml-text);cursor:pointer;opacity:.85;transition:background .12s,opacity .12s}
 @media (hover:hover){.ml-btn:hover{background:var(--ml-hover);opacity:1}}
 .ml-btn.ml-on{color:var(--ml-accent);background:color-mix(in srgb,var(--ml-accent) 16%,transparent);opacity:1}
+.ml-btn[data-ab=a] .ml-ab-a{color:var(--ml-accent)}
+.ml-btn[data-ab=a] .ml-ab-b{opacity:.35}
 @media (hover:hover){.ml-btn.ml-on:hover{background:color-mix(in srgb,var(--ml-accent) 26%,transparent)}}
 .ml-btn-play{background:var(--ml-control);position:relative}
 .ml-btn-play.ml-buffering::after{content:"";position:absolute;top:2px;bottom:2px;left:50%;aspect-ratio:1;box-sizing:border-box;border-radius:50%;border:2px solid var(--ml-border);border-top-color:var(--ml-accent);transform:translateX(-50%);animation:ml-spin .8s linear infinite;pointer-events:none}
@@ -56,6 +58,10 @@ const CSS = /* css */ `
 .ml-corner .ml-title{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:4px;min-width:0;flex:1}
 .ml-ruler-wrap{position:relative;flex:1;min-width:0;cursor:pointer}
 .ml-ruler-wrap canvas{display:block}
+.ml-loop-clip{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.ml-loop-band{position:absolute;top:0;bottom:0;box-sizing:border-box;min-width:2px;background:color-mix(in srgb,var(--ml-accent) 20%,transparent);border:solid var(--ml-accent);border-width:0 2px}
+.ml-loop-handle{position:absolute;top:0;bottom:0;width:12px;margin-left:-6px;cursor:ew-resize;pointer-events:auto;touch-action:none}
+@media (pointer:coarse){.ml-loop-handle{width:28px;margin-left:-14px}}
 .ml-arr-body{position:relative;overflow-y:auto;overflow-x:hidden;flex:1;scrollbar-width:thin}
 .ml-row{display:flex;position:relative;border-bottom:1px solid var(--ml-border)}
 .ml-row:last-child{border-bottom:0}

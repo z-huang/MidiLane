@@ -73,6 +73,10 @@ do {
     }
     view.layoutSubtreeIfNeeded()
     if zoomF != 1 { view.viewport.zoom(zoomF, anchor: time) }
+    // MLLOOP=2-4: with an A–B loop
+    if let l = ProcessInfo.processInfo.environment["MLLOOP"]?.split(separator: "-").compactMap({ Double($0) }), l.count == 2 {
+        player.setLoopRange(LoopRange(start: l[0], end: l[1]))
+    }
     player.seek(time)
     view.layoutSubtreeIfNeeded()
     view.displayIfNeeded()

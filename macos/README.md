@@ -111,9 +111,12 @@ the GPU and redraws a few per frame, rasterized off the main thread; the same te
 - A file with a single track opens in the piano roll instead of the track list (unless falling notes is the chosen layout).
 - Click a track (its header, or a clip) to open its piano roll; click it again, E, Esc or the close button hides it; drag
   its top edge to resize (double-click resets). The height is remembered.
-- Shortcuts: space, ↩ / Home, ← / → (⇧: 10 s), + / − / 0 / 1, Z (whole song ⇄ readable zoom), F (follow the playhead),
+- Shortcuts: space, ↩ / Home, ← / → (⇧: 10 s), + / − / 0 / 1, Z (whole song ⇄ readable zoom), F (follow the playhead), L (A–B loop),
   E / Esc (piano roll), M / S (⌥S: exclusive solo), ⌘1–3 layouts, ⌘B sidebar, ⌥⌘M metronome. The letters work with
   Chinese / Japanese input sources too.
+- A–B loop: shift + drag on the ruler repeats that part (snaps to grid lines; ⌥ = freely), drag its edges to adjust,
+  shift + click clears it. Or press L (or the AB button) at the start, again at the end, and a third time to clear.
+  `SongRenderer` jumps back on the audio thread, so laps keep time and it goes on in a hidden window.
 - Scrolling sideways by hand during playback turns following off; F or the follow button turns it back on. While
   following, a mostly vertical swipe scrolls only vertically, so its sideways drift doesn't turn it off.
 - Follows the system appearance (or Settings → Appearance); track colors use the system color panel.

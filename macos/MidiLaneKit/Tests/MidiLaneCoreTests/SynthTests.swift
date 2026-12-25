@@ -209,6 +209,37 @@ final class SynthTests: XCTestCase {
         XCTAssertEqual(a.level(0.6, 1), 0)
     }
 
+    /// A–B loop: the note on its start sounds every lap, the one on its end never does, and laps keep time.
+    func testLoop() {
+        // 480 Hz at 0.5 s, 960 Hz at 1 s (the loop's end), over laps of 0.5 s
+        let a = play([dry, on(0.5), off(0.6), on(1, 72), off(1.2, 72)], from: 0, seconds: 4) { $0.loop = (0.5, 1) }
+        for lap in 0..<7 {
+            let t = 0.5 + Double(lap) * 0.5
+            XCTAssertEqual(a.pitch(t + 0.02, t + 0.09), 480, accuracy: 3, "lap \(lap)")
+            // the start of the note, to the block: no drift
+            XCTAssertGreaterThan(a.level(t + 0.004, t + 0.02), 0.01, "lap \(lap)")
+        }
+    }
+
+    func testLoopPositionAndClicks() {
+        let r = SongRenderer(bank: TestBank.shared, events: [], clicks: [0.0, 0.5, 1].map { Click(time: $0, accent: false) })
+        r.metronome = true
+        r.loop = (0.5, 1)
+        r.play(from: 0)
+        XCTAssertNil(r.lap)
+        let a = Audio(r, seconds: 3.25)
+        XCTAssertEqual(r.position, 0.75, accuracy: 0.004)
+        XCTAssertEqual(r.lap?.start, 0.5)
+        // one click per lap, on the beat
+        for t in stride(from: 0.0, through: 3, by: 0.5) {
+            XCTAssertGreaterThan(a.level(t + 0.004, t + 0.02), 0.05, "\(t)")
+            XCTAssertLessThan(a.level(t + 0.2, t + 0.24), 1e-3, "\(t)")
+        }
+        r.loop = nil
+        _ = Audio(r, seconds: 0.5)
+        XCTAssertEqual(r.position, 1.25, accuracy: 0.004, "cleared: plays on")
+    }
+
     func testMalformedSysExAndMessagesAreSafe() {
         var g = SystemRandomNumberGenerator()
         let heads: [[UInt8]] = [[0x41, 0x10, 0x42, 0x12], [0x43, 0x10, 0x4C], [0x7E, 0x7F], [0x7F, 0x7F, 0x04], [0x7E, 0x7F, 0x08, 0x08], []]

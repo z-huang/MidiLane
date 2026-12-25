@@ -19,6 +19,14 @@ final class AudioOutput {
 
     typealias Command = (SongRenderer) -> Void
 
+    /// Song position of a buffer and the host time (seconds) it becomes audible.
+    private struct Clock {
+        var song: Double
+        var host: Double
+        /// The A–B loop, once it has gone back to its start.
+        var lap: (start: Double, end: Double)?
+    }
+
     /// Shared with the audio thread, which only ever tries the lock: if the main thread holds it (for moments), changes
     /// wait for the next buffer and the sound goes on.
     private final class Shared: @unchecked Sendable {
@@ -31,8 +39,8 @@ final class AudioOutput {
         var retired: [Any] = []
         /// Plays started (requested by the main thread) and the last one the audio thread carried out.
         var startsWanted = 0, startsDone = 0
-        /// Song position of a buffer and the host time (seconds) it becomes audible.
-        var clock: (song: Double, host: Double)?
+        /// The last buffer; nil while nothing plays.
+        var clock: Clock?
         /// The last buffer was silent and nothing plays.
         var idle = false
         /// Channel peaks after the last buffer: left, right per channel.
@@ -98,7 +106,10 @@ final class AudioOutput {
     func songTime(at host: Double) -> Double? {
         shared.lock.withLockUnchecked {
             guard shared.startsDone == shared.startsWanted, let c = shared.clock else { return nil }
-            return c.song + (host - c.host)
+            let t = c.song + (host - c.host)
+            // the buffer after a jump back isn't audible yet: still at the end of the lap before
+            if let lap = c.lap, t < lap.start { return t + lap.end - lap.start }
+            return t
         }
     }
 
@@ -204,7 +215,8 @@ final class AudioOutput {
                     for c in run { c(renderer) }
                     shared.retired.append(run)
                 }
-                shared.clock = renderer.isPlaying ? (renderer.position, Double(timestamp.pointee.mHostTime) * hostSeconds) : nil
+                let host = Double(timestamp.pointee.mHostTime) * hostSeconds
+                shared.clock = renderer.isPlaying ? Clock(song: renderer.position, host: host, lap: renderer.lap) : nil
             }
             if let renderer = shared.current {
                 let sounds = renderer.render(l, r, n)

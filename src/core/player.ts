@@ -113,6 +113,12 @@ export interface AudioSource {
   meta?: Record<string, unknown>;
 }
 
+/** A stretch of the timeline to repeat (A–B loop), in seconds. See {@link Player.setLoopRange}. */
+export interface LoopRange {
+  start: number;
+  end: number;
+}
+
 /** What to load into a {@link Player}. */
 export interface PlayerSource {
   /** A MIDI file: URL / bytes / File. */
@@ -159,6 +165,8 @@ export interface PlayerSource {
    * (default "auto"). Change later with {@link Player.setBeatSource}.
    */
   beatSource?: BeatSource;
+  /** Repeat this stretch (A–B loop, seconds). Change later with {@link Player.setLoopRange}. Default: none. */
+  loopRange?: LoopRange | null;
   /** Per-track overrides keyed by track id (`"midi-0"`, `"audio-1"`) or by MIDI lane index. */
   trackOverrides?: Record<string | number, Partial<Pick<Track, "name" | "color" | "meta">> & Partial<MixerState>>;
 }
@@ -197,6 +205,11 @@ export interface PlayerEvents {
   /** Fired every animation frame while playing. */
   timeupdate: { time: number };
   ended: void;
+  /**
+   * The A–B loop changed ({@link Player.setLoopRange}, {@link Player.markLoop}, or a load that replaced it).
+   * `mark` is the start set by `markLoop()` while the end is still open.
+   */
+  looprange: { range: LoopRange | null; mark: number | null };
   /** A track's mixer state changed. */
   mixer: { trackId: string; state: MixerState };
   /** Track appearance (e.g. color) changed. */
@@ -239,6 +252,19 @@ const BUFFER_LOW = 0.15;
 /** …and continue once this many seconds (or the rest of the track) are loaded. */
 const BUFFER_RESUME = 2;
 
+/** Shortest A–B loop (seconds); anything shorter is a slip, and would restart the sound many times a second. */
+const MIN_LOOP = 0.05;
+/** An A–B loop jumps back this much (seconds) early, so that a note right at its end doesn't get to sound. */
+const LOOP_EARLY = 0.004;
+
+/** `range` with its ends in order, or null when it is none (or too short to repeat). */
+function normalizeLoop(range: LoopRange | null | undefined): LoopRange | null {
+  if (!range) return null;
+  const start = Math.max(0, Math.min(range.start, range.end));
+  const end = Math.max(range.start, range.end);
+  return end - start >= MIN_LOOP ? { start, end } : null; // NaN compares false: null
+}
+
 /** How far ahead (seconds) the live note scheduler queues events in the synth. */
 const LIVE_LOOKAHEAD = 0.1;
 
@@ -276,7 +302,11 @@ export class Player extends Emitter<PlayerEvents> implements EngineClient {
   private _cleared = false;
   /** Total length (max of MIDI and audio ends and `minDuration`). */
   duration = 0;
+  /** Start over at the end of the song. Independent of {@link loopRange}, which repeats a part of it. */
   loop: boolean;
+  private _loopRange: LoopRange | null = null;
+  private _loopMark: number | null = null;
+  private loopTimer = 0;
 
   private mixer = new Map<string, MixerState>();
   /**
@@ -563,6 +593,9 @@ export class Player extends Emitter<PlayerEvents> implements EngineClient {
     this.tracks.forEach((t, i) => this.slots.set(t, slotOf?.(t) ?? i));
     this.nextSlot = this.tracks.length;
     this.minDuration = source.minDuration ?? 0;
+    const hadLoop = this._loopRange !== null || this._loopMark !== null;
+    this._loopRange = normalizeLoop(source.loopRange);
+    this._loopMark = null;
     this.mixer.clear();
     for (const t of this.tracks) this.mixer.set(t.id, defaultMix());
     audioList.forEach((a, i) => {
@@ -583,6 +616,7 @@ export class Player extends Emitter<PlayerEvents> implements EngineClient {
     this.updateDuration();
     this.startLoader(progOpts);
     this.emit("load", { song, tracks: this.tracks });
+    if (hadLoop || this._loopRange) this.emitLoopRange();
     // the position went back to 0 without a seek: move the playheads and time displays there too
     this.emit("timeupdate", { time: 0 });
   }
@@ -615,6 +649,7 @@ export class Player extends Emitter<PlayerEvents> implements EngineClient {
       if (ctx.state !== "running") await ctx.resume();
       if (this.song && !this.song.live) await this.engine.loadMidi(this.song.bytes);
       if (!this._pending) return;
+      this.position = this.inLoop(this.position);
       if (this.position >= this.duration - 0.01) this.position = 0;
       this._pending = false;
       this.startOrBuffer(this.position);
@@ -698,9 +733,95 @@ export class Player extends Emitter<PlayerEvents> implements EngineClient {
     this.seekTo(time, false);
   }
 
+  // ---------------------------------------------------------------- A–B loop
+
+  /** The stretch being repeated (A–B loop), or null. Set it with {@link setLoopRange}. */
+  get loopRange(): LoopRange | null {
+    return this._loopRange && { ...this._loopRange };
+  }
+
+  /** Start set by {@link markLoop} while the end is still open, else null. */
+  get loopMark(): number | null {
+    return this._loopMark;
+  }
+
+  /**
+   * Repeat a stretch of the song (A–B loop), or stop doing so with `null`. Playback that reaches its end goes on from
+   * its start; playing from before the start leads into it, and playing or seeking past the end goes to its start.
+   * Works whether or not {@link loop} is on. The ends may come in either order; a range under 0.05 s counts as `null`.
+   * {@link load} replaces it. Emits `looprange`.
+   */
+  setLoopRange(range: LoopRange | null): void {
+    this._loopRange = normalizeLoop(range);
+    this._loopMark = null;
+    if (this._playing || this._buffering) {
+      const now = this.currentTime;
+      const t = this.inLoop(now);
+      if (t !== now) {
+        this.startOrBuffer(t);
+        this.emit("timeupdate", { time: t });
+      } else this.armLoop();
+    }
+    this.emitLoopRange();
+  }
+
+  /**
+   * One-button A–B loop (the `"abLoop"` transport item, the L key): the first call marks the start at `time`, the
+   * second sets the end and starts repeating, the third clears the loop. Default `time`: the playhead.
+   */
+  markLoop(time = this.currentTime): void {
+    if (this._loopRange) this.setLoopRange(null);
+    else if (this._loopMark !== null) this.setLoopRange({ start: this._loopMark, end: time });
+    else if (this.tracks.length) {
+      this._loopMark = Math.max(0, Math.min(time, this.duration));
+      this.emitLoopRange();
+    }
+  }
+
+  private emitLoopRange() {
+    this.emit("looprange", { range: this.loopRange, mark: this._loopMark });
+  }
+
+  /** The A–B loop within the content there is, or null when none of it is. */
+  private activeLoop(): LoopRange | null {
+    const r = this._loopRange;
+    return r && normalizeLoop({ start: Math.min(r.start, this.duration), end: Math.min(r.end, this.duration) });
+  }
+
+  /** Where playback at `t` goes on: the loop's start when `t` is at or past its end. */
+  private inLoop(t: number): number {
+    const r = this.activeLoop();
+    return r && t >= r.end - 0.01 ? r.start : t;
+  }
+
+  /** Where the note and click schedulers stop: they work ahead, and what follows the loop must not sound. */
+  private loopLimit(): number {
+    const r = this.activeLoop();
+    return r ? r.end - 0.001 : Infinity;
+  }
+
+  /**
+   * Jump back when the sound reaches the loop's end. A timer on the scheduling clock, not the frame loop: that runs up
+   * to a frame plus the output latency late (the next beat would be heard), and not at all in a hidden tab.
+   */
+  private armLoop() {
+    window.clearTimeout(this.loopTimer);
+    const r = this.activeLoop();
+    if (!this._playing || !r) return;
+    const left = (r.end - this.schedTime()) / this._rate - LOOP_EARLY;
+    this.loopTimer = window.setTimeout(() => {
+      const now = this.activeLoop();
+      if (!this._playing || !now) return;
+      // early timer, or the content grew
+      if ((now.end - this.schedTime()) / this._rate > LOOP_EARLY + 0.001) return this.armLoop();
+      this.startOrBuffer(now.start);
+      this.emit("timeupdate", { time: now.start });
+    }, Math.max(0, left * 1000));
+  }
+
   private seekTo(time: number, stop: boolean): void {
-    const t = Math.max(0, Math.min(time, this.duration));
-    if (this._playing || this._buffering) this.startOrBuffer(t);
+    let t = Math.max(0, Math.min(time, this.duration));
+    if (this._playing || this._buffering) this.startOrBuffer((t = this.inLoop(t)));
     else this.position = t;
     this.loader?.start();
     this.loader?.refocus();
@@ -768,15 +889,18 @@ export class Player extends Emitter<PlayerEvents> implements EngineClient {
     this._playing = true;
     if (this.song?.live) this.startLive();
     this.startMetronome(t);
+    this.armLoop();
     this.media.update();
     cancelAnimationFrame(this.raf);
     const tick = () => {
       if (!this._playing) return;
       const now = this.currentTime;
       if (now >= this.duration - 0.001) {
-        if (this.loop) {
-          this.startOrBuffer(0);
-          this.emit("timeupdate", { time: 0 });
+        const range = this.activeLoop();
+        if (this.loop || range) {
+          const t = range?.start ?? 0;
+          this.startOrBuffer(t);
+          this.emit("timeupdate", { time: t });
           return;
         }
         this.pause();
@@ -973,6 +1097,7 @@ export class Player extends Emitter<PlayerEvents> implements EngineClient {
   }
 
   private stopSources() {
+    window.clearTimeout(this.loopTimer);
     this.scheduledSegs = new WeakSet();
     for (const n of this.audioNodes.values()) {
       for (const src of n.srcs) {
@@ -1023,7 +1148,7 @@ export class Player extends Emitter<PlayerEvents> implements EngineClient {
     const ctx = this.engine.context!;
     const rate = this._rate;
     const now = this.schedTime();
-    const horizon = now + LIVE_LOOKAHEAD * rate;
+    const horizon = Math.min(now + LIVE_LOOKAHEAD * rate, this.loopLimit());
     const toCtx = (songTime: number) => this.runStartCtx + (songTime - this.position) / rate;
     const minCtx = ctx.currentTime;
     // channels requested by setupLiveChannels/applyMixer arrived: give them their mute/gain/pan
@@ -1135,7 +1260,7 @@ export class Player extends Emitter<PlayerEvents> implements EngineClient {
     if (!this._playing || !this.engine.isOwner(this) || !this.metroGain) return;
     const ctx = this.engine.context!;
     const rate = this._rate;
-    const horizon = Math.min(this.schedTime() + LIVE_LOOKAHEAD * rate, this.duration);
+    const horizon = Math.min(this.schedTime() + LIVE_LOOKAHEAD * rate, this.duration, this.loopLimit());
     if (horizon <= this.metroNext) return;
     const clicks = this.metronomeClicks(this.metroNext, horizon);
     this.metroNext = horizon;
@@ -1183,6 +1308,7 @@ export class Player extends Emitter<PlayerEvents> implements EngineClient {
       this.minDuration,
       ...this.tracks.map((t) => (t.kind === "audio" ? t.offset + t.duration : 0)),
     );
+    if (this._playing) this.armLoop(); // more (or less) of the A–B loop may have content now
   }
 
   /**

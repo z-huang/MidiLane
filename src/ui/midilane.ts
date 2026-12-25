@@ -127,12 +127,15 @@ export interface MidiLaneOptions extends PlayerSource {
    * "falling": two-finger drag scrubs, pinch changes the fall speed. Default true. See {@link BaseViewOptions.touchGestures}.
    */
   touchGestures?: boolean;
+  /** Shift + drag on the ruler sets the A–B loop, its edges can be dragged. Ignored by "falling" (no ruler). Default true. */
+  loopDrag?: boolean;
   /**
    * Space = play/pause, Home / Enter = rewind to 0 (Enter not on a focused button or link), ←/→ = ±2 s, +/- = zoom, 0 = fit, 1 = readable zoom around the playhead (when the widget has focus). Default true.
    * M / S = mute / solo the selected track (alt+S: solo it exclusively); the selected track is the arrangement's
    * selected row (in "tracks", rows are selectable only with `tracks.selectable` / `tracks.onTrackSelect`), or the
    * piano roll's focused track (sidebar click). In "falling", +/- change the fall speed,
    * 0 / 1 do nothing and M / S do nothing (no track selection).
+   * L = A–B loop: set the start at the playhead, then the end, then clear ({@link Player.markLoop}).
    * `"document"`: the same keys anywhere on the page, not only while the widget has focus (for a page built around
    * one player; with several, each would react). They are left alone while typing (text fields, selects,
    * contenteditable) and with ctrl / ⌘; on a focused slider or other form control only Space plays / pauses (the
@@ -143,7 +146,7 @@ export interface MidiLaneOptions extends PlayerSource {
   noteAnimation?: number;
   /** Animation (ms) when a track is added or removed at runtime. 0 = off. Default 320. */
   trackAnimation?: number;
-  /** Loop playback. Default false. */
+  /** Loop the whole song. Default false. To repeat a part of it, see `loopRange`. */
   loop?: boolean;
   /**
    * Metronome for a newly created player (off by default; ignored with `player`). Toggle it with the `"metronome"`
@@ -302,6 +305,7 @@ export class MidiLane {
       showRuler: options.showRuler,
       wheelZoom: options.wheelZoom,
       touchGestures: options.touchGestures,
+      loopDrag: options.loopDrag,
       noteAnimation: options.noteAnimation,
       trackAnimation: options.trackAnimation,
     };
@@ -723,6 +727,11 @@ export class MidiLane {
           if (this.falling || ev.altKey) break;
           ev.preventDefault();
           this.viewport.toggleFollow(); // the transport's follow button updates on the viewport's "follow" event
+          break;
+        case "l": case "L":
+          if (ev.altKey || ev.ctrlKey || ev.metaKey) break; // ⌘L: the address bar
+          ev.preventDefault();
+          if (!ev.repeat) p.markLoop();
           break;
         case "e": case "E":
           if (this.options.detailOpen === "onSelect" && !ev.altKey) { ev.preventDefault(); this.setDetailOpen(!this.detailShown); }

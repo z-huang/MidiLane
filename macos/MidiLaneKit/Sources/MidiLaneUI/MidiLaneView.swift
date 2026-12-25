@@ -38,7 +38,7 @@ public enum ThemeMode: String, CaseIterable, Sendable {
 
 /// The whole player UI (port of `MidiLane`, set up like the VS Code extension): transport + the views of one layout, sharing one viewport.
 /// Drives `player.tick()` every display frame while it is in a window, and handles the keyboard shortcuts
-/// (space, ↩ / Home, ← / →, + / - / 0 / 1, Z, F, E / Esc, M / S with ⌥ for exclusive solo).
+/// (space, ↩ / Home, ← / →, + / - / 0 / 1, Z, F, L, E / Esc, M / S with ⌥ for exclusive solo).
 public final class MidiLaneView: NSView {
     public let player: Player
     public let viewport = Viewport()
@@ -326,8 +326,8 @@ public final class MidiLaneView: NSView {
 
     private var transportItems: [TransportItem] {
         switch layoutMode {
-        case .falling: [.play, .stop, .time, .position, .tempo, .title, .status, .metronome, .zoomOut, .zoomIn]
-        default: [.play, .stop, .time, .position, .tempo, .title, .status, .metronome, .follow, .zoomToggle]
+        case .falling: [.play, .stop, .time, .position, .tempo, .title, .status, .metronome, .abLoop, .zoomOut, .zoomIn]
+        default: [.play, .stop, .time, .position, .tempo, .title, .status, .metronome, .abLoop, .follow, .zoomToggle]
         }
     }
 
@@ -478,6 +478,8 @@ public final class MidiLaneView: NSView {
                 if !e.isARepeat { viewport.toggleZoom(p.currentTime, animate: true) }
             case "f" where falling == nil && !e.modifierFlags.contains(.option):
                 if !e.isARepeat { viewport.toggleFollow() }
+            case "l" where !e.modifierFlags.contains(.option):
+                if !e.isARepeat { p.markLoop() }
             case "e" where arrangement != nil && !e.modifierFlags.contains(.option):
                 if !e.isARepeat { setDetailOpen(!detailOpen) }
             case "\u{1B}" where detailOpen: setDetailOpen(false)
@@ -491,7 +493,7 @@ public final class MidiLaneView: NSView {
     /// still work by position (port of `src/ui/keys.ts`).
     static func shortcutKey(_ e: NSEvent) -> String {
         if let c = e.charactersIgnoringModifiers, c.count == 1, c.unicodeScalars.allSatisfy(\.isASCII) { return c.lowercased() }
-        let codes: [UInt16: String] = [6: "z", 3: "f", 14: "e", 29: "0", 82: "0", 18: "1", 83: "1", 24: "=", 69: "+", 27: "-", 78: "-", 53: "\u{1B}"]
+        let codes: [UInt16: String] = [6: "z", 3: "f", 14: "e", 37: "l", 29: "0", 82: "0", 18: "1", 83: "1", 24: "=", 69: "+", 27: "-", 78: "-", 53: "\u{1B}"]
         return codes[e.keyCode] ?? ""
     }
 

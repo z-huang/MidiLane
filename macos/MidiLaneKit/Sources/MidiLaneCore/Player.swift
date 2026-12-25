@@ -13,6 +13,26 @@ public struct MixerState: Equatable, Sendable {
     public init() {}
 }
 
+/// A stretch of the song to repeat (A–B loop), in seconds.
+public struct LoopRange: Equatable, Sendable {
+    public var start: Double
+    public var end: Double
+
+    public init(start: Double, end: Double) {
+        self.start = start
+        self.end = end
+    }
+
+    /// Shortest loop: anything shorter is a slip.
+    static let minLength = 0.05
+
+    /// Ends in order; nil when too short to repeat.
+    var normalized: LoopRange? {
+        let a = max(0, min(start, end)), b = max(start, end)
+        return b - a >= Self.minLength ? LoopRange(start: a, end: b) : nil
+    }
+}
+
 /// Plays a `MidiSong` with `MidiLaneSynth`, the Swift port of the web player's synthesizer. Mirrors the web `Player`:
 /// clock, play / pause / seek, scrubbing, per-track mute / solo / gain / pan (applied to the lane's synth channels),
 /// metronome, key preview. Main thread only; audio is rendered on the audio thread by `AudioOutput`.
@@ -29,7 +49,7 @@ public final class Player {
     public let onPlayState = Signal<Bool>()
     /// Time updates: every frame while playing, and on seek / pause.
     public let onTime = Signal<Double>()
-    /// The position jumped: a seek, the end of a scrub (not every step of it), a reload.
+    /// The position jumped: a seek, the end of a scrub (not every step of it), a reload, an A–B loop starting over.
     public let onSeek = Signal<Double>()
     public let onMixer = Signal<Void>()
     /// A track color changed (track id).
@@ -37,6 +57,8 @@ public final class Player {
     /// Status text (e.g. "Loading sounds…", errors); "" when idle.
     public let onStatus = Signal<String>()
     public let onMetronome = Signal<Bool>()
+    /// `loopRange` or `loopMark` changed.
+    public let onLoop = Signal<Void>()
     /// Playback reached the end.
     public let onEnded = Signal<Void>()
 
@@ -59,6 +81,11 @@ public final class Player {
             onMetronome.emit(metronomeEnabled)
         }
     }
+
+    /// The stretch being repeated (A–B loop), or nil. Change it with `setLoopRange`.
+    public private(set) var loopRange: LoopRange?
+    /// Start set by `markLoop` while the end is still open.
+    public private(set) var loopMark: Double?
 
     /// The SF2 file to play with; nil = silent.
     public var soundBank: URL? {
@@ -124,8 +151,12 @@ public final class Player {
         self.title = title ?? song.name
         mixer = Dictionary(uniqueKeysWithValues: song.tracks.map { ($0.id, MixerState()) })
         position = 0
+        let hadLoop = loopRange != nil || loopMark != nil
+        loopRange = nil
+        loopMark = nil
         if wasPlaying { onPlayState.emit(isPlaying) }
         onLoad.emit()
+        if hadLoop { onLoop.emit() }
         onTime.emit(0)
         prepare()
     }
@@ -133,17 +164,19 @@ public final class Player {
     /// True while `reload` emits `onLoad`: views keep their zoom and scroll.
     public private(set) var isReloading = false
 
-    /// Reload from new song data keeping position, play state and the mixer and colors of tracks that still exist (file
+    /// Reload from new song data keeping position, play state, the A–B loop and the mixer and colors of tracks that still exist (file
     /// changed on disk).
     public func reload(_ song: MidiSong, title: String? = nil) {
         let t = currentTime, wasPlaying = isPlaying
         let oldMixer = mixer
+        let loop = loopRange
         for t in tracks { if let c = t.color { song.tracks.first { $0.id == t.id }?.color = c } }
         isReloading = true
         load(song, title: title)
         isReloading = false
         for t in song.tracks { if let m = oldMixer[t.id] { mixer[t.id] = m } }
         position = min(t, duration)
+        if loop != nil { setLoopRange(loop) }
         onMixer.emit()
         onTime.emit(position)
         onSeek.emit(position)
@@ -157,9 +190,19 @@ public final class Player {
         // Pull gently toward what is audible now, so the playhead moves evenly every frame. Nothing yet (just
         // started): wait at the start.
         let now = ProcessInfo.processInfo.systemUptime
-        guard let measured = output.songTime(at: now) else {
+        guard var measured = output.songTime(at: now) else {
             clockWall = now
             return clockPos
+        }
+        if let loop = activeLoop {
+            let length = loop.end - loop.start
+            // the last buffer reached into the next lap
+            if measured >= loop.end { measured = loop.start + (measured - loop.end).truncatingRemainder(dividingBy: length) }
+            if measured < lastClock - length / 2 { // started over
+                clockPos = measured
+                clockWall = now
+                lastClock = measured
+            }
         }
         var predicted = clockPos + (now - clockWall)
         let err = measured - predicted
@@ -185,6 +228,7 @@ public final class Player {
             return
         }
         if started || pendingPlay { return }
+        position = inLoop(position)
         if position >= duration - 0.01 { position = 0 }
         NotificationCenter.default.post(name: Self.willPlayNotification, object: self)
         if soundState == .ready {
@@ -225,10 +269,57 @@ public final class Player {
     }
 
     public func seek(_ time: Double) {
-        let t = max(0, min(time, duration))
-        if started { start(at: t) } else { position = t }
+        var t = max(0, min(time, duration))
+        if started { t = inLoop(t); start(at: t) } else { position = t }
         onTime.emit(t)
         if scrubDepth == 0 { onSeek.emit(t) }
+    }
+
+    // MARK: A–B loop
+
+    /// Repeat a stretch of the song, or stop doing so with nil. Playback that reaches its end goes on from its start;
+    /// playing from before it leads into it, playing or seeking past its end goes to its start. The ends may come in
+    /// either order; under 0.05 s counts as nil. `load` clears it.
+    public func setLoopRange(_ range: LoopRange?) {
+        loopRange = range?.normalized
+        loopMark = nil
+        sendLoop()
+        if started {
+            let now = currentTime, t = inLoop(now)
+            if t != now {
+                start(at: t)
+                onTime.emit(t)
+                onSeek.emit(t)
+            }
+        }
+        onLoop.emit()
+    }
+
+    /// One-button A–B loop (the AB button, the L key): marks the start at the playhead, then sets the end, then clears.
+    public func markLoop() {
+        if loopRange != nil {
+            setLoopRange(nil)
+        } else if let mark = loopMark {
+            setLoopRange(LoopRange(start: mark, end: currentTime))
+        } else if !tracks.isEmpty {
+            loopMark = currentTime
+            onLoop.emit()
+        }
+    }
+
+    /// The loop within the song, nil when none of it is.
+    private var activeLoop: LoopRange? {
+        loopRange.flatMap { LoopRange(start: min($0.start, duration), end: min($0.end, duration)).normalized }
+    }
+
+    private func inLoop(_ t: Double) -> Double {
+        guard let l = activeLoop, t >= l.end - 0.01 else { return t }
+        return l.start
+    }
+
+    private func sendLoop() {
+        let l = activeLoop.map { (start: $0.start, end: $0.end) }
+        output.send { $0.loop = l }
     }
 
     /// Hold playback while the playhead is dragged (repeated seeks don't restart the synth); resumes in `endScrub`.
@@ -261,8 +352,10 @@ public final class Player {
     /// Advance the clock: call every display frame. Emits `onTime` while playing; stops at the end.
     public func tick() {
         guard started else { return }
+        let before = lastClock
         let now = currentTime
-        if now >= duration - 0.001 {
+        if now < before { onSeek.emit(now) } // the loop started over
+        if now >= duration - 0.001, activeLoop == nil {
             output.send { $0.pause() }
             started = false
             position = duration
@@ -385,6 +478,7 @@ public final class Player {
                     self.soundState = .ready
                     renderer.metronome = self.metronomeEnabled
                     renderer.setMix(self.channelMix())
+                    renderer.loop = self.activeLoop.map { ($0.start, $0.end) }
                     self.output.setRenderer(renderer)
                     self.setStatus("")
                     let run = self.waiters

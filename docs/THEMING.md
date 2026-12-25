@@ -25,7 +25,7 @@ Change it at runtime with `ml.setTheme(...)` (or `view.setTheme(...)`).
 | `control` | Resting fill of the play button, faders, pan, legend chips (an overlay: use alpha). |
 | `border` | Separators. |
 | `text`, `textDim` | Primary / secondary text. |
-| `accent` | Active toggles (follow, loop), key click flash. |
+| `accent` | Active toggles (follow, loop), the A–B loop, key click flash. |
 | `gridBar`, `gridBeat`, `gridSub` | Grid line colors (use alpha). |
 | `playhead` | Playhead line + marker. |
 | `rulerText` | Ruler numbers. |

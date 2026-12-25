@@ -91,6 +91,8 @@ export const icons = {
   stop: '<svg viewBox="0 0 24 24" width="16" height="16"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="currentColor"/></svg>',
   rewind: '<svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 5v14M19 5.5v13L9 12z" stroke="currentColor" stroke-width="2" fill="currentColor" stroke-linejoin="round"/></svg>',
   loop: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>',
+  // the letters A and B: repeat from A to B
+  abLoop: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g class="ml-ab-a" stroke="currentColor"><path d="M2 18L6 6l4 12M3.4 14h5.2"/></g><g class="ml-ab-b"><path d="M14.5 6v12h3.8a3.1 3.1 0 0 0 0-6.2h-3.8H18a2.9 2.9 0 0 0 0-5.8z"/></g></svg>',
   zoomIn: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg>',
   zoomOut: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6"/></svg>',
   // "1:1": jump to the normal (readable) scale, like an image viewer's actual size; the counterpart of "fit".

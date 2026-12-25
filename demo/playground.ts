@@ -30,7 +30,7 @@ const NOT_FALLING: LayoutName[] = ["tracks", "pianoroll", "tracks+pianoroll"];
 const FALLING_HIDDEN_ITEMS = new Set(["follow", "zoomIn", "zoomOut", "fit", "zoomComfort", "zoomToggle", "sidebar"]);
 
 /** All built-in transport items, in the order the playground lays them out. */
-const TRANSPORT_ITEMS = ["play", "rewind", "stop", "time", "position", "tempo", "title", "status", "spacer", "loop", "metronome", "follow", "zoomIn", "zoomOut", "fit", "zoomComfort", "zoomToggle", "download", "sidebar"] as const;
+const TRANSPORT_ITEMS = ["play", "rewind", "stop", "time", "position", "tempo", "title", "status", "spacer", "loop", "abLoop", "metronome", "follow", "zoomIn", "zoomOut", "fit", "zoomComfort", "zoomToggle", "download", "sidebar"] as const;
 
 const GROUPS: { title: string; scope: Scope | "general"; layouts?: LayoutName[]; ctls: Ctl[] }[] = [
   {

@@ -17,6 +17,7 @@ export type TransportItem =
   | "status"
   | "spacer"
   | "loop"
+  | "abLoop"
   | "follow"
   | "zoomIn"
   | "zoomOut"
@@ -113,6 +114,7 @@ export class TransportBar {
   /** Whether {@link zoomToggleBtn} currently shows the fitted state (its icon is only swapped when this changes). */
   private zoomShownFitted?: boolean;
   private loopBtn?: HTMLButtonElement;
+  private abBtn?: HTMLButtonElement;
   private metroBtn?: HTMLButtonElement;
   private downloadBtn?: HTMLButtonElement;
   private sidebarBtn?: HTMLButtonElement;
@@ -166,6 +168,10 @@ export class TransportBar {
         case "loop":
           this.loopBtn = btn(icons.loop, "Loop", () => { p.loop = !p.loop; this.refresh(); });
           this.el.append(this.loopBtn);
+          break;
+        case "abLoop":
+          this.abBtn = btn(icons.abLoop, "", () => p.markLoop());
+          this.el.append(this.abBtn);
           break;
         case "metronome":
           this.metroBtn = btn(icons.metronome, "Metronome", () => p.setMetronome({ enabled: !p.metronome.enabled }));
@@ -243,6 +249,7 @@ export class TransportBar {
       p.on("load", () => this.refresh()),
       p.on("grid", () => this.refresh()),
       p.on("metronome", () => this.refresh()),
+      p.on("looprange", () => this.refresh()),
       p.on("tracks", () => this.refresh()),
       p.on("notes", () => !p.playing && this.updateTime(p.currentTime)),
       p.on("audio", () => !p.playing && this.updateTime(p.currentTime)),
@@ -570,6 +577,15 @@ export class TransportBar {
     this.followBtn?.setAttribute("aria-pressed", String(this.opts.viewport?.follow !== "off"));
     this.loopBtn?.classList.toggle("ml-on", p.loop);
     this.loopBtn?.setAttribute("aria-pressed", String(p.loop));
+    if (this.abBtn) {
+      const on = p.loopRange !== null, marked = p.loopMark !== null;
+      const label = on ? "Clear A–B loop (L)" : marked ? "Loop: set end B at the playhead (L)" : "Loop: set start A at the playhead (L)";
+      this.abBtn.classList.toggle("ml-on", on);
+      this.abBtn.dataset.ab = on ? "ab" : marked ? "a" : "";
+      this.abBtn.title = label;
+      this.abBtn.setAttribute("aria-label", label);
+      this.abBtn.setAttribute("aria-pressed", String(on));
+    }
     if (this.metroBtn) {
       const on = p.metronome.enabled;
       this.metroBtn.classList.toggle("ml-on", on);

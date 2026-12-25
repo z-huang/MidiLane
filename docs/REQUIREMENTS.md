@@ -34,6 +34,7 @@ experiment results (model-generated MIDI) takes no UI work. Others should be abl
 - ✅ Soundfont kept in Cache Storage across visits (`soundFontCache`, default on); default soundfont URL pinned to a release
 - ✅ Audio tracks played in sync with the synth (offset, gain, pan)
 - ✅ Play / pause / stop / seek / loop / playback rate
+- ✅ **A–B loop** (`loopRange`, `setLoopRange`, `markLoop`): repeat a part of the song; shift + drag on the ruler (`loopDrag`), L key, `"abLoop"` transport item; also in the macOS app
 - ✅ One shared engine for many widgets on a page; starting one pauses the others
 - ✅ **Time sync across widgets** (`syncTime`, `TimeSync`): seek one → all seek; while one plays the others' playheads and views follow (`player.following`); play another → hands over at the same position (`handOverOnSeek`: seeking / scrubbing one hands over too); shared zoom / scroll across widgets (`viewport` option); linked legend hover across piano rolls (`linkHighlight`, `onHighlightChange`; missing instrument fades the other view)
 - ✅ Mute / solo (exclusive solo with alt) / gain (dB) / pan per track
@@ -153,3 +154,4 @@ experiment results (model-generated MIDI) takes no UI work. Others should be abl
 | 2026-12-25 | API docs split into one page per topic (`docs/api/`), options grouped by purpose, long table cells moved into sections; API.md is the index. Recipes: contents list, fill a box, faders on phones, open the roll on click. `test/docs/` checks links, length and that every option is documented |
 | 2026-12-25 | The `"download"` item leaves Opus out where the browser can't encode it (it was listed and failed with an error); `canExportOpus()` |
 | 2026-12-25 | `docs/TROUBLESHOOTING.md` (problems by symptom); widget page split into options (`widget.md`) and use (`widget-use.md`); recipes for own controls and where to put your code. The agent skill now only picks a layout, points to the docs and names the main pitfalls |
+| 2026-12-25 | A–B loop: repeat a part of the song, set on the ruler (shift + drag, draggable edges), with L or the `"abLoop"` button, or from code (`loopRange`, `setLoopRange`). In the macOS app: ruler, L, AB button, Playback menu |

@@ -4,7 +4,7 @@ What you can do with a widget after `const ml = createMidiLane(…)`, and what i
 
 **On this page:** [methods and properties](#methods-and-properties) · [sidebar](#sidebar) ·
 [bottom piano roll](#opening-and-closing-the-bottom-roll) · [follow modes](#follow-modes) ·
-[keyboard](#keyboard-shortcuts) · [touch](#touch-gestures) · [media controls](#media-controls) ·
+[keyboard](#keyboard-shortcuts) · [A–B loop](#ab-loop) · [touch](#touch-gestures) · [media controls](#media-controls) ·
 [button tooltips](#button-tooltips)
 
 ## Methods and properties
@@ -83,6 +83,7 @@ F key turns it on again.
 | Z | whole song ⇄ readable zoom (`viewport.toggleZoom`) | – |
 | F | follow the playhead on / off | – |
 | M / S | mute / solo the selected track; alt + S = solo only this one | – |
+| L | [A–B loop](#ab-loop): set the start, set the end, clear | same |
 | E, Esc | show or hide / hide the bottom roll, with `detailOpen: "onSelect"` | – |
 
 - **Selected track:** the selected row, or the piano roll's focused track (click it in the sidebar). In the `"tracks"`
@@ -92,6 +93,18 @@ F key turns it on again.
   or other form control only Space works. Enter on a focused button or link clicks it; Space on a button plays / pauses.
 - **Other keyboards:** keys are matched by `shortcutKey(ev)`: the typed character when it is ASCII (AZERTY and Dvorak keep
   their letters), else the physical key, so they also work with a Chinese or Japanese input method on.
+
+## A–B loop
+
+Repeat a part of the song, e.g. to practise or compare it. Users set it
+
+- **on the ruler:** shift + drag. It snaps to grid lines nearby; hold alt to place it freely. Drag an edge to adjust it
+  (also by touch), shift + click to clear it. `loopDrag: false` turns this off.
+- **while listening:** press L at the start, again at the end, and a third time to clear. The `"abLoop"`
+  [transport item](transport.md#items) is the same as a button (not in the default items).
+
+From code: the `loopRange` option or [`ml.player.setLoopRange()`](player.md#ab-loop). `falling` has no ruler, so only L, the
+button and code set it there; the loop shows as a shaded band.
 
 ## Touch gestures
 

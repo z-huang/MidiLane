@@ -1,10 +1,10 @@
-import type { Player, Track } from "../core/player";
+import type { LoopRange, Player, Track } from "../core/player";
 import type { Note } from "../core/midi";
 import type { Unsubscribe } from "../core/emitter";
 import { applyThemeVars, parseColor, resolveTheme, toTrackColor, type Theme, type ThemeInput, type TrackColor } from "./theme";
 import { injectStyles } from "./styles";
 import { Viewport, type FollowMode } from "./viewport";
-import { computeGrid, type GridDetail, type GridSpec, type TimeUnit } from "./grid";
+import { computeGrid, drawLoopRange, type GridDetail, type GridSpec, type TimeUnit } from "./grid";
 import { h, HiDPICanvas } from "./canvas";
 import { openColorPopover } from "./colorpicker";
 
@@ -34,6 +34,12 @@ export interface BaseViewOptions {
    * Default true.
    */
   clickToSeek?: boolean;
+  /**
+   * Set the A–B loop on the ruler ({@link Player.setLoopRange}): shift + drag selects the stretch to repeat (snaps to
+   * grid lines nearby; hold alt for free placement), shift + click clears it, and its edges can be dragged (touch too).
+   * `false`: the loop is only shown. Ignored by `FallingNotesView` (no ruler). Default true.
+   */
+  loopDrag?: boolean;
   /**
    * Touch gestures on timelines: one-finger horizontal drag pans (with momentum), two-finger pinch zooms, tap
    * seeks; dragging on the ruler scrubs. Vertical swipes still scroll the page (the piano roll scrolls its pitch
@@ -150,6 +156,7 @@ export abstract class BaseView {
       this.player.on("mixer", () => this.invalidate()),
       this.player.on("trackchange", () => { this.rebuild(); this.syncDuration(); this.relayout(); }),
       this.player.on("grid", () => { this.rebuild(); this.syncDuration(); this.relayout(); }),
+      this.player.on("looprange", () => this.invalidate()),
       this.player.on("timeupdate", ({ time }) => this.onTime(time)),
       this.player.on("tracks", ({ added, removed, moved, replaced, previous }) => {
         if (added) this.onTrackAdded(added);
@@ -294,6 +301,7 @@ export abstract class BaseView {
     this.animating = false;
     this.grid = computeGrid(this.viewport, this.player.tempoMap, this.unit, this.opts.gridSubdivision ?? 4, 44, this.player.beatGrid, this.contentWidth);
     this.draw();
+    this.syncLoopBand();
     this.drawFrame(this.lastTime >= 0 ? this.lastTime : this.player.currentTime);
     if (this.animating) this.invalidate();
   }
@@ -353,6 +361,107 @@ export abstract class BaseView {
       y,
       theme: this.theme,
       onInput: (hex) => this.player.setTrackColor(track.id, hex),
+    });
+  }
+
+  // ---------------------------------------------------------------- A–B loop
+
+  /** The loop being dragged out, shown instead of the player's until it is dropped. */
+  private loopPreview: LoopRange | null = null;
+  private loopBand?: { ruler: HTMLElement; band: HTMLElement; handles: HTMLElement[] };
+
+  /** What to show of the A–B loop: `end` is null while only its start is marked. */
+  protected get shownLoop(): { start: number; end: number | null } | null {
+    const mark = this.player.loopMark;
+    return this.loopPreview ?? this.player.loopRange ?? (mark === null ? null : { start: mark, end: null });
+  }
+
+  /** Shade the A–B loop on a canvas whose x is the viewport's (call from `draw()`, under the notes). */
+  protected drawLoop(ctx: CanvasRenderingContext2D, width: number, height: number): void {
+    const r = this.shownLoop;
+    if (r) drawLoopRange(ctx, this.viewport.timeToX(r.start), r.end === null ? null : this.viewport.timeToX(r.end), this.theme, width, height);
+  }
+
+  /** Set up a ruler: seek / scrub ({@link bindTimeline}) plus the A–B loop band with its draggable edges. */
+  protected bindRuler(ruler: HTMLElement): void {
+    const handles = ["Loop start", "Loop end"].map((title) => h("div", { class: "ml-loop-handle", title }));
+    const band = h("div", { class: "ml-loop-band" });
+    ruler.append(h("div", { class: "ml-loop-clip" }, [band, ...handles]));
+    this.loopBand = { ruler, band, handles };
+    handles.forEach((el, i) =>
+      el.addEventListener("pointerdown", (ev) => {
+        const r = this.player.loopRange;
+        if (ev.button !== 0 || !r) return;
+        ev.stopPropagation(); // not a seek
+        this.dragLoop(el, ev, i ? r.start : r.end);
+      }),
+    );
+    this.bindTimeline(ruler, {
+      scrub: true,
+      onClick: (_t, ev) => {
+        if (ev.type !== "pointerdown" || ev.button !== 0 || !ev.shiftKey || this.opts.loopDrag === false) return;
+        this.dragLoop(ruler, ev);
+        return true;
+      },
+    });
+  }
+
+  /** Drag out a loop from the pressed point, or, with `fixed` (time of the other edge), move one edge. */
+  private dragLoop(el: HTMLElement, down: PointerEvent, fixed?: number): void {
+    const vp = this.viewport;
+    const timeAt = (ev: PointerEvent) => {
+      let x = ev.clientX - this.loopBand!.ruler.getBoundingClientRect().left;
+      if (!ev.altKey) {
+        let best = 7;
+        const at = x;
+        for (const l of this.grid.lines) if (Math.abs(l.x - at) < best) [best, x] = [Math.abs(l.x - at), l.x];
+      }
+      return Math.max(0, Math.min(vp.xToTime(x), this.player.duration));
+    };
+    const from = fixed ?? timeAt(down);
+    let moved = false;
+    el.setPointerCapture?.(down.pointerId);
+    vp.interacting = true; // the timeline stays put under the pointer while playing
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== down.pointerId) return;
+      if (!moved && Math.abs(ev.clientX - down.clientX) < 3) return;
+      moved = true;
+      const t = timeAt(ev);
+      this.loopPreview = { start: Math.min(from, t), end: Math.max(from, t) };
+      this.invalidate();
+    };
+    const up = (ev: PointerEvent) => {
+      if (ev.pointerId !== down.pointerId) return;
+      vp.interacting = false;
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+      const range = this.loopPreview;
+      this.loopPreview = null;
+      this.invalidate();
+      if (ev.type === "pointercancel") return;
+      if (moved) this.player.setLoopRange(range);
+      else if (fixed === undefined) this.player.setLoopRange(null);
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+  }
+
+  /** Move the ruler's loop band and handles to where the loop is now. */
+  private syncLoopBand(): void {
+    const b = this.loopBand;
+    if (!b) return;
+    const r = this.shownLoop;
+    b.band.style.display = r ? "" : "none";
+    const x0 = r ? this.viewport.timeToX(r.start) : 0;
+    const x1 = r && r.end !== null ? this.viewport.timeToX(r.end) : x0;
+    b.band.style.left = x0 + "px";
+    b.band.style.width = x1 - x0 + "px";
+    const grab = !!r && r.end !== null && this.opts.loopDrag !== false;
+    b.handles.forEach((el, i) => {
+      el.style.display = grab ? "" : "none";
+      el.style.left = (i ? x1 : x0) + "px";
     });
   }
 

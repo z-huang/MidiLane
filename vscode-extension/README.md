@@ -27,6 +27,7 @@ editor's `…` menu.
 | Space | play / pause |
 | F | follow the playhead |
 | Z | zoom in at the playhead / whole song |
+| L | A–B loop at the playhead: set the start, set the end, clear |
 | E or Esc | close the piano roll |
 
 Hover a button to see its shortcut.

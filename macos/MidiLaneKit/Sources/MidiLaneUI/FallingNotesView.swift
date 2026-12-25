@@ -71,7 +71,7 @@ public final class FallingNotesView: TimelineView {
         tiles.drawTile = { [weak self] ctx, frame, size in self?.drawNotes(ctx, frame, size) }
         glow.drawer = { [weak self] ctx, r in self?.drawGlow(ctx, r) }
         glow.passThrough = true
-        for v in [tiles, chips, glow] as [NSView] { notesView.addSubview(v) }
+        for v in [tiles, loopBand, chips, glow] as [NSView] { notesView.addSubview(v) }
         keys.drawer = { [weak self] ctx, r in self?.drawKeys(ctx, r, active: nil) }
         keysOverlay.drawer = { [weak self] ctx, r in
             guard let self else { return }
@@ -199,6 +199,7 @@ public final class FallingNotesView: TimelineView {
         bg.frame = CGRect(x: 0, y: 0, width: w, height: areaH)
         notesView.frame = bg.frame
         tiles.frame = notesView.bounds
+        loopBand.frame = notesView.bounds
         chips.frame = notesView.bounds
         let gh = min(areaH, glowRadius + 2)
         glow.frame = CGRect(x: 0, y: areaH - gh, width: w, height: gh)
@@ -225,6 +226,13 @@ public final class FallingNotesView: TimelineView {
         drawFrame(t)
     }
 
+    override func placeLoop() {
+        guard let l = shownLoop, areaH > 0, lookahead > 0 else { return loopBand.isHidden = true }
+        loopBand.accent = theme.accent
+        func y(_ t: Double) -> Double { Double(areaH) - (t - lastTime) * Double(areaH) / lookahead }
+        loopBand.place(y: y(l.start), l.end.map(y))
+    }
+
     private var glowRadius: CGFloat { max(whiteW * 1.6, 18) }
 
     /// Per frame: move the tiles, sync the sounding-note chips; redraw the keys / glow only when the sounding keys change.
@@ -235,6 +243,7 @@ public final class FallingNotesView: TimelineView {
         tiles.place(start: time, pps: pps, ahead: glide.map {
             ZoomGlide(start: time, pps: Double(height) / $0.ahead, endPps: Double(height) / $0.to)
         })
+        placeLoop()
         func yOf(_ t: Double) -> CGFloat { height - CGFloat((t - time) * pps) }
         var next: [Int: RGBA] = [:]
         var list: [ChipLayer.Chip] = []

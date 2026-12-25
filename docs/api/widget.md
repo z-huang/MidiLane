@@ -88,13 +88,15 @@ Options of one view go in an object of their own:
 |---|---|---|---|
 | `wheelZoom` | `"modifier" \| "always" \| "off"` | `"modifier"` | Wheel behaviour. In `falling` the zoom is the fall speed and the plain wheel scrubs time. |
 | `touchGestures` | `boolean` | `true` | Drag to pan, pinch to zoom, tap to seek. `false` = touches behave like a mouse. See [Touch gestures](widget-use.md#touch-gestures). |
+| `loopDrag` | `boolean` | `true` | Shift + drag on the ruler sets the A–B loop. |
 | `keyboardShortcuts` | `boolean \| "document"` | `true` | Space, arrows, + / − and more. `true`: while the widget has focus. `"document"`: anywhere on the page. See [Keyboard shortcuts](widget-use.md#keyboard-shortcuts). |
 
 ### Playback
 
 | option | type | default | description |
 |---|---|---|---|
-| `loop` | `boolean` | `false` | Loop playback. |
+| `loop` | `boolean` | `false` | Loop the whole song. |
+| `loopRange` | `{ start, end }` | – | Repeat this part (seconds). See [A–B loop](widget-use.md#ab-loop). |
 | `metronome` | `MetronomeOptions` | off | Metronome of the created player (ignored with `player`); see [Metronome](timing.md#metronome). Toggle with the `"metronome"` transport item. |
 | `mediaSession` | `boolean \| { title?, artist?, album?, artwork? }` | `true` | The system's media controls (lock screen, media keys). Ignored with `player`. See [Media controls](widget-use.md#media-controls). |
 | `player` | `Player` | new | Bring your own player (not destroyed with the widget). |
@@ -168,7 +170,7 @@ Options that don't apply to the current layout are ignored silently (no error, n
 | option | `tracks` | `pianoroll` | `tracks+pianoroll` | `falling` |
 |---|:-:|:-:|:-:|:-:|
 | content (`midi`, `notes`, `audio`, `progressiveAudio`, `title`, `parse`, `trackOverrides`, `beatGrid`, `beatSource`) | ✅ | ⚠️ ¹ | ✅ | ⚠️ ¹ |
-| `theme`, `trackColor(s)`, `colorPicker`, `loop`, `metronome`, `mediaSession`, `player`, `engine`, callbacks | ✅ | ✅ | ✅ | ✅ |
+| `theme`, `trackColor(s)`, `colorPicker`, `loop`, `loopRange`, `metronome`, `mediaSession`, `player`, `engine`, callbacks | ✅ | ✅ | ✅ | ✅ |
 | `transport` (`items`, `tempoSource`, `title`, `download`, `bufferingSpinner`) | ✅ | ✅ | ✅ | ⚠️ ² |
 | `transport.position: "corner"` | ✅ | – (top) | ✅ | – (top) |
 | `timeUnit`, `showGrid`, `gridDetail`, `gridSubdivision` | ✅ | ✅ | ✅ | ✅ ³ |
@@ -177,6 +179,7 @@ Options that don't apply to the current layout are ignored silently (no error, n
 | streaming (`appendNotes`, `addTrack`, `appendAudio`, `addAudioTrack`, `removeTrack`, `replaceTrack`, `moveTrack`; view options `noteAnimation`, `trackAnimation`; `tracks.clipAnimation`, `tracks.waveformAnimation`) | ✅ | ✅ | ✅ | ✅ |
 | `wheelZoom` | ✅ | ✅ | ✅ | ⚠️ ⁴ |
 | `touchGestures` | ✅ | ✅ | ✅ | ⚠️ ⁷ |
+| `loopDrag` | ✅ | ✅ | ✅ | – |
 | `keyboardShortcuts` | ✅ | ✅ | ✅ | ⚠️ ⁴ |
 | `tracks: {…}` | ✅ | – | ✅ ⁵ | – |
 | `pianoRoll: {…}` | – | ✅ | ⚠️ ⁶ | – |

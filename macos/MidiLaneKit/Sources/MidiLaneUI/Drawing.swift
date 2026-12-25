@@ -85,7 +85,7 @@ enum Text {
 
 /// Transport icons: the web library's 24×24 SVG icons, drawn at 16 px (stroke 2 → 1.33 px).
 public enum Icon: CaseIterable {
-    case play, pause, stop, rewind, loop, zoomIn, zoomOut, zoomComfort, fit, follow, metronome, sidebar, close
+    case play, pause, stop, rewind, loop, abLoop, zoomIn, zoomOut, zoomComfort, fit, follow, metronome, sidebar, close
 
     /// Draw centered in `rect` (16×16 by default) with `color`.
     func draw(in ctx: CGContext, center: CGPoint, color: RGBA, size: CGFloat = 16) {
@@ -134,6 +134,9 @@ public enum Icon: CaseIterable {
             ctx.addArc(tangent1End: CGPoint(x: 21, y: 18), tangent2End: CGPoint(x: 17, y: 18), radius: 4)
             ctx.addLine(to: CGPoint(x: 3, y: 18))
             ctx.strokePath()
+        case .abLoop: // the letters A and B
+            Self.letterA(ctx)
+            Self.letterB(ctx)
         case .zoomIn:
             magnifier()
             line([(11, 8), (11, 14)]); line([(8, 11), (14, 11)])
@@ -173,6 +176,39 @@ public enum Icon: CaseIterable {
             line([(9, 4), (9, 20)])
             ctx.strokePath()
         }
+        ctx.restoreGState()
+    }
+
+    private static func letterA(_ ctx: CGContext) {
+        ctx.move(to: CGPoint(x: 2, y: 18)); ctx.addLine(to: CGPoint(x: 6, y: 6)); ctx.addLine(to: CGPoint(x: 10, y: 18))
+        ctx.move(to: CGPoint(x: 3.4, y: 14)); ctx.addLine(to: CGPoint(x: 8.6, y: 14))
+        ctx.strokePath()
+    }
+
+    private static func letterB(_ ctx: CGContext) {
+        ctx.move(to: CGPoint(x: 14.5, y: 11.8))
+        ctx.addLine(to: CGPoint(x: 14.5, y: 6))
+        ctx.addLine(to: CGPoint(x: 18, y: 6))
+        ctx.addArc(center: CGPoint(x: 18, y: 8.9), radius: 2.9, startAngle: -.pi / 2, endAngle: .pi / 2, clockwise: false)
+        ctx.addLine(to: CGPoint(x: 14.5, y: 11.8))
+        ctx.addLine(to: CGPoint(x: 14.5, y: 18))
+        ctx.addLine(to: CGPoint(x: 18.3, y: 18))
+        ctx.addArc(center: CGPoint(x: 18.3, y: 14.9), radius: 3.1, startAngle: .pi / 2, endAngle: -.pi / 2, clockwise: true)
+        ctx.strokePath()
+    }
+
+    /// The A–B loop icon while only the start is set: A lit, B faint.
+    static func drawLoopMarked(in ctx: CGContext, center: CGPoint, accent: RGBA, rest: RGBA) {
+        ctx.saveGState()
+        ctx.translateBy(x: center.x - 8, y: center.y - 8)
+        ctx.scaleBy(x: 16.0 / 24, y: 16.0 / 24)
+        ctx.setLineWidth(2)
+        ctx.setLineCap(.round)
+        ctx.setLineJoin(.round)
+        ctx.setStroke(accent)
+        letterA(ctx)
+        ctx.setStroke(rest.alpha(rest.a * 0.35))
+        letterB(ctx)
         ctx.restoreGState()
     }
 }

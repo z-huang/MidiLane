@@ -18,6 +18,7 @@ are `BaseViewOptions`.
 | `rulerHeight` | `34` | Ignored by `FallingNotesView` (no ruler row). |
 | `showPlayhead` | `true` | Ignored by `FallingNotesView` (the keyboard edge is the playhead). |
 | `clickToSeek` | `true` | Click the ruler or the lanes / note grid to seek; with a mouse or pen, dragging on either scrubs (touch: dragging the ruler scrubs, dragging lanes pans). Ignored by `FallingNotesView`. |
+| `loopDrag` | `true` | Shift + drag on the ruler sets the [A–B loop](widget-use.md#ab-loop). `false`: the loop is only shown. Ignored by `FallingNotesView` (no ruler). |
 | `wheelZoom` | `"modifier"` |  |
 | `touchGestures` | `true` | See [Touch gestures](widget-use.md#touch-gestures). |
 | `noteAnimation` | `450` | Pop-in duration (ms) for notes added with `appendNotes`. 0 = off. |
