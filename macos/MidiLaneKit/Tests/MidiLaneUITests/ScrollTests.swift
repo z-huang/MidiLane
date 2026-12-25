@@ -45,6 +45,7 @@ final class ScrollTests: XCTestCase {
     /// A trackpad event; `phase`: 1 began, 2 changed, 4 ended.
     private func swipe(_ v: NSView, dx: Int32, dy: Int32, phase: Int64) {
         let cg = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: dy, wheel2: dx, wheel3: 0)!
+        cg.flags = [] // else it carries the modifiers held on the real keyboard: ⌘ zooms
         cg.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
         cg.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase)
         v.scrollWheel(with: NSEvent(cgEvent: cg)!)

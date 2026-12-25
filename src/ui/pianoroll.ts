@@ -107,6 +107,8 @@ export interface PianoRollViewOptions extends BaseViewOptions {
   onSidebarToggle?: (visible: boolean) => void;
   /** Height of a sidebar row (px), same default as the arrangement's `laneHeight`. The header adapts to it like the arrangement's (see `headerDensity`). Default 72. */
   sidebarRowHeight?: number;
+  /** Content of the cell above the sidebar's track list (an element, or a function that fills the cell), like the arrangement's `corner`. Default: empty. */
+  sidebarCorner?: HTMLElement | ((el: HTMLElement) => void) | null;
   /** Show the dB fader + pan in sidebar rows (hidden anyway when the sidebar is under 210 px). Default true. */
   showMixer?: boolean;
   /** Show M / S buttons in sidebar rows. Default true. */
@@ -333,12 +335,20 @@ export class PianoRollView extends BaseView {
     return out;
   }
 
+  private renderSidebarCorner() {
+    const c = this.opts.sidebarCorner;
+    this.sbCorner.replaceChildren();
+    if (typeof c === "function") c(this.sbCorner);
+    else if (c) this.sbCorner.append(c);
+  }
+
   private buildChrome() {
     const rh = this.opts.showRuler === false ? 0 : this.opts.rulerHeight ?? 34;
     if (this.opts.topBar) this.root.append(this.opts.topBar);
     this.corner = h("div", { class: "ml-corner", text: this.opts.cornerText ?? "", style: { width: this.kw + "px", color: "var(--ml-text-dim)", display: this.kw ? "" : "none" } });
     this.rulerWrap = h("div", { class: "ml-ruler-wrap" }, [this.ruler.el]);
-    this.sbCorner = h("div", { class: "ml-corner ml-pr-sb-corner", text: "Tracks" });
+    this.sbCorner = h("div", { class: "ml-corner ml-pr-sb-corner" });
+    this.renderSidebarCorner();
     this.sbList = h("div", { class: "ml-pr-sidebar" });
     this.sbList.addEventListener("pointerover", (ev) => {
       if (!(this.opts.legendHoverHighlight ?? true) || ev.pointerType === "touch") return;
@@ -586,6 +596,7 @@ export class PianoRollView extends BaseView {
     Object.assign(this.opts, patch);
     if (patch.sidebarWidth !== undefined) this.initialSidebarWidth = patch.sidebarWidth;
     if (patch.cornerText !== undefined) this.corner.textContent = patch.cornerText;
+    if ("sidebarCorner" in patch) this.renderSidebarCorner();
     this.rebuild();
     this.relayout();
   }

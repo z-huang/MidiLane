@@ -41,6 +41,8 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         canvas.onLayoutChange = { Preferences.shared.layout = $0 }
         canvas.detailHeight = CGFloat(prefs.rollHeight)
         canvas.onDetailResize = { Preferences.shared.rollHeight = Double($0) }
+        canvas.sidebarWidth = prefs.sidebarWidth.map { CGFloat($0) }
+        canvas.onSidebarResize = { Preferences.shared.sidebarWidth = $0.map { Double($0) } }
         applyPrefs()
         prefsObserver = NotificationCenter.default.addObserver(forName: Preferences.didChange, object: nil, queue: .main) { [weak self] _ in
             self?.applyPrefs()

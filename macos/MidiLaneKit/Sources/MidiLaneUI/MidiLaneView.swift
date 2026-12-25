@@ -61,6 +61,12 @@ public final class MidiLaneView: NSView {
     public var showPedals = false { didSet { pianoRoll?.showPedals = showPedals } }
     /// Track headers / piano-roll sidebar shown.
     public private(set) var sidebarShown = true
+    /// Width of the track headers / piano-roll sidebar; nil (default): 260 / 220. Dragging the edge changes it.
+    public var sidebarWidth: CGFloat? { didSet { if sidebarWidth != oldValue { applySidebarWidth() } } }
+    /// Your own view in the cell above the track list, in every layout that has one; it fills the cell. Default nil (empty).
+    public var sidebarCorner: NSView? { didSet { applySidebarCorner() } }
+    /// The user changed `sidebarWidth` (nil: reset with a double click).
+    public var onSidebarResize: ((CGFloat?) -> Void)?
     /// Height of the transport row. Default 44.
     public var transportHeight: CGFloat = 44 { didSet { if transportHeight != oldValue { needsLayout = true } } }
     /// Space left free between the transport and the views, for the window's tab bar (default 0). Only with `embedTransport`.
@@ -158,6 +164,7 @@ public final class MidiLaneView: NSView {
             pr.sidebar = sidebarShown
             pr.notesOnly = compact
             pr.onSidebarToggle = { [weak self] v in self?.sidebarToggled(v) }
+            pr.onSidebarResize = { [weak self] w in self?.sidebarResized(w) }
             content.addSubview(pr)
         case .tracks:
             let a = ArrangementView(player: player, viewport: viewport, theme: theme)
@@ -166,6 +173,7 @@ public final class MidiLaneView: NSView {
             a.cornerTitle = ""
             a.collapsibleHeader = false
             a.showHeaders = sidebarShown
+            a.onHeaderResize = { [weak self] w in self?.sidebarResized(w) }
             a.onTrackClick = { [weak self] t in
                 // a click on the selected track toggles the roll (a new selection opens it in onTrackSelect)
                 guard let self, self.arrangement?.selectedId == t.id else { return }
@@ -179,6 +187,8 @@ public final class MidiLaneView: NSView {
             arrangement = a
             content.addSubview(a)
         }
+        applySidebarWidth()
+        applySidebarCorner()
         // the song may have been loaded before this view was made (a document reads its file first)
         if viewport.duration == 0, !player.tracks.isEmpty { viewport.setDuration((arrangement ?? pianoRoll)?.contentEnd() ?? player.duration) }
         applyTransportItems()
@@ -378,6 +388,22 @@ public final class MidiLaneView: NSView {
         arrangement?.showHeaders = on
         pianoRoll.map { if layoutMode == .pianoRoll { $0.sidebar = on } }
         transport.needsDisplay = true
+    }
+
+    private func applySidebarCorner() {
+        arrangement?.cornerView = sidebarCorner
+        if layoutMode == .pianoRoll { pianoRoll?.sidebarCorner = sidebarCorner }
+    }
+
+    private func applySidebarWidth() {
+        guard let w = sidebarWidth else { return }
+        arrangement?.headerWidthPreferred = w
+        if layoutMode == .pianoRoll { pianoRoll?.sidebarWidthPreferred = w }
+    }
+
+    private func sidebarResized(_ w: CGFloat?) {
+        sidebarWidth = w
+        onSidebarResize?(w)
     }
 
     private func sidebarToggled(_ on: Bool) {

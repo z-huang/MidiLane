@@ -31,6 +31,16 @@ class CanvasView: NSView {
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? { passThrough ? nil : super.hitTest(point) }
+
+    /// Host a view over the drawing, as large as this one.
+    func fill(with view: NSView?, replacing old: NSView?) {
+        guard view !== old else { return }
+        if old?.superview === self { old?.removeFromSuperview() }
+        guard let view else { return }
+        view.frame = bounds
+        view.autoresizingMask = [.width, .height]
+        addSubview(view)
+    }
 }
 
 /// A canvas on the timeline: wheel / trackpad zoom and scroll, pinch, click-to-seek and ruler scrubbing.

@@ -1096,3 +1096,28 @@ describe("hand scroll during playback turns following off", () => {
     expect(v.viewport.follow).toBe("off");
   });
 });
+
+describe("cell above the piano roll's track sidebar", () => {
+  const cell = (v: PianoRollView) => v.root.querySelector<HTMLElement>(".ml-pr-sb-corner")!;
+  async function roll(opts: Partial<PianoRollViewOptions> = {}) {
+    const v = new PianoRollView(container(), { player: await loadedPlayer(twoLaneSong()), sidebar: true, ...opts });
+    views.push(v);
+    return v;
+  }
+
+  test("is empty by default (it said \"Tracks\")", async () => {
+    expect(cell(await roll()).childNodes.length).toBe(0);
+  });
+
+  test("sidebarCorner: an element or a function, also through update()", async () => {
+    const el = document.createElement("b");
+    const v = await roll({ sidebarCorner: el });
+    expect(cell(v).firstChild).toBe(el);
+    v.update({ sidebarWidth: 200 });
+    expect(cell(v).firstChild).toBe(el);
+    v.update({ sidebarCorner: (c) => void (c.textContent = "Mix") });
+    expect(cell(v).textContent).toBe("Mix");
+    v.update({ sidebarCorner: null });
+    expect(cell(v).childNodes.length).toBe(0);
+  });
+});

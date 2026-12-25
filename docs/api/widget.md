@@ -161,6 +161,7 @@ createMidiLane(el, {
 ```
 
 The corner cell shows the transport when it sits there; otherwise `tracks.corner` (default: the song title; `null` = empty).
+The same cell above the track sidebar of the `pianoroll` layout is `pianoRoll.sidebarCorner` (default: empty).
 
 ## Options by layout
 

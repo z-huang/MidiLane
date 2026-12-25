@@ -12,6 +12,7 @@ final class UITestDriver {
     private var steps: [(String, Double, () -> Void)] = []
     private var n = 0
     private let savedRollHeight = UserDefaults.standard.object(forKey: "rollHeight")
+    private let savedSidebarWidth = UserDefaults.standard.object(forKey: "sidebarWidth")
 
     private var window: NSWindow { wc.window! }
     private var canvas: MidiLaneView { wc.canvas }
@@ -253,6 +254,7 @@ final class UITestDriver {
             Preferences.shared.themeMode = .auto
             Preferences.shared.layout = .tracks
             UserDefaults.standard.set(self.savedRollHeight, forKey: "rollHeight")
+            UserDefaults.standard.set(self.savedSidebarWidth, forKey: "sidebarWidth")
         }
         next()
     }

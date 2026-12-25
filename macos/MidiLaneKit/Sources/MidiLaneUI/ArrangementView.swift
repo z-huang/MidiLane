@@ -44,6 +44,8 @@ public final class ArrangementView: TimelineView {
     public var velocityOpacity = false { didSet { invalidate() } }
     /// Title shown in the top-left corner.
     public var cornerTitle: String? { didSet { corner.needsDisplay = true } }
+    /// Your own view in the top-left corner; it fills the cell. Default nil.
+    public var cornerView: NSView? { didSet { corner.fill(with: cornerView, replacing: oldValue) } }
     /// Dragging the header edge far enough hides the headers, and a handle at the left edge brings them back. Default true.
     public var collapsibleHeader = true { didSet { relayout() } }
     /// A click that selects (header outside its controls, or a clip), also on the selected track; before the selection
@@ -52,6 +54,8 @@ public final class ArrangementView: TimelineView {
     public var onTrackSelect: ((MidiTrackData?) -> Void)?
     /// A drag of the header edge hid / showed the headers.
     public var onHeaderToggle: ((Bool) -> Void)?
+    /// The user dragged the header column to a width, or reset it (nil).
+    public var onHeaderResize: ((CGFloat?) -> Void)?
     public var onPickColor: ((MidiTrackData, NSView, NSPoint) -> Void)?
     public var emptyText = "Nothing loaded"
 
@@ -101,7 +105,10 @@ public final class ArrangementView: TimelineView {
         resizer.onDrag = { [weak self] phase, dx in self?.resizeDrag(phase, dx) }
         resizer.onDoubleClick = { [weak self] in
             guard let self else { return }
-            if self.showHeaders { self.headerWidthPreferred = self.initialHeaderWidth } else {
+            if self.showHeaders {
+                self.headerWidthPreferred = self.initialHeaderWidth
+                self.onHeaderResize?(nil)
+            } else {
                 self.showHeaders = true
                 self.onHeaderToggle?(true)
             }
@@ -315,7 +322,10 @@ public final class ArrangementView: TimelineView {
                 showHeaders = !under
                 onHeaderToggle?(!under)
             }
-            if !under { headerWidthPreferred = max(minHeaderWidth, min(maxHeaderWidth, w)).rounded() }
+            if !under {
+                headerWidthPreferred = max(minHeaderWidth, min(maxHeaderWidth, w)).rounded()
+                if phase == .ended, dx != 0 { onHeaderResize?(headerWidthPreferred) }
+            }
         }
     }
 

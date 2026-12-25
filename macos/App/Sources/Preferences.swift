@@ -67,6 +67,12 @@ final class Preferences {
         set { d.set(newValue, forKey: "rollHeight") }
     }
 
+    /// Width of the track sidebar; nil: the default. Read when a window opens, like `rollHeight`.
+    var sidebarWidth: Double? {
+        get { d.object(forKey: "sidebarWidth") as? Double }
+        set { d.set(newValue, forKey: "sidebarWidth") }
+    }
+
     var splitMode: SplitMode {
         get { SplitMode(rawValue: d.string(forKey: "splitBy") ?? "") ?? .auto }
         set { set(newValue.rawValue, "splitBy") }

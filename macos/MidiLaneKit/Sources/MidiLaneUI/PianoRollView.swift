@@ -38,7 +38,11 @@ public final class PianoRollView: TimelineView {
     public var minSidebarWidth: CGFloat = 120
     public var maxSidebarWidth: CGFloat = 480
     public var sidebarRowHeight: CGFloat = 72
+    /// Your own view in the cell above the sidebar's track list; it fills the cell. Default nil (empty).
+    public var sidebarCorner: NSView? { didSet { sbCorner.fill(with: sidebarCorner, replacing: oldValue) } }
     public var onSidebarToggle: ((Bool) -> Void)?
+    /// The user dragged the sidebar to a width, or reset it (nil).
+    public var onSidebarResize: ((CGFloat?) -> Void)?
     public var onPickColor: ((MidiTrackData, NSView, NSPoint) -> Void)?
     /// Show only these track ids (nil = all).
     public var trackFilter: [String]? { didSet { rebuild(); relayout() } }
@@ -88,7 +92,6 @@ public final class PianoRollView: TimelineView {
             ctx.fill(r, self.theme.panel)
             ctx.fill(CGRect(x: r.width - 1, y: 0, width: 1, height: r.height), self.theme.border)
             ctx.fill(CGRect(x: 0, y: r.height - 1, width: r.width, height: 1), self.theme.border)
-            Text.draw("Tracks", x: 12, cy: r.height / 2, font: self.theme.font(), color: self.theme.textDim)
         }
         corner.drawer = { [weak self] ctx, r in
             guard let self else { return }
@@ -119,7 +122,10 @@ public final class PianoRollView: TimelineView {
         resizer.onDrag = { [weak self] phase, dx in self?.resizeDrag(phase, dx) }
         resizer.onDoubleClick = { [weak self] in
             guard let self else { return }
-            if self.sidebar { self.sidebarWidthPreferred = self.initialSidebarWidth } else {
+            if self.sidebar {
+                self.sidebarWidthPreferred = self.initialSidebarWidth
+                self.onSidebarResize?(nil)
+            } else {
                 self.sidebar = true
                 self.onSidebarToggle?(true)
             }
@@ -401,6 +407,7 @@ public final class PianoRollView: TimelineView {
     // MARK: sidebar resizing
 
     private var dragStartWidth: CGFloat = 0
+    private var dragRestore: CGFloat = 0
     private var dragCollapsed = false
 
     private func resizeDrag(_ phase: ResizerView.Phase, _ dx: CGFloat) {
@@ -408,15 +415,20 @@ public final class PianoRollView: TimelineView {
         case .began:
             dragStartWidth = sidebarWidth
             dragCollapsed = !sidebar
+            dragRestore = sidebarWidthPreferred
         case .changed, .ended:
             let w = dragStartWidth + dx
             let under = w < minSidebarWidth / 2
             if under != dragCollapsed {
                 dragCollapsed = under
+                if under { sidebarWidthPreferred = dragRestore } // not the narrow width it passed on the way
                 sidebar = !under
                 onSidebarToggle?(!under)
             }
-            if !under { sidebarWidthPreferred = max(minSidebarWidth, min(maxSidebarWidth, w)).rounded() }
+            if !under {
+                sidebarWidthPreferred = max(minSidebarWidth, min(maxSidebarWidth, w)).rounded()
+                if phase == .ended, dx != 0 { onSidebarResize?(sidebarWidthPreferred) }
+            }
         }
     }
 

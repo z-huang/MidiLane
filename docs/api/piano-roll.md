@@ -74,6 +74,7 @@ again to unfocus; hover to emphasize it. In the widget, prefer its [`sidebar`](w
 | `sidebar` | `boolean` | `false` | Show it. |
 | `sidebarWidth` | `number` | `220` | Capped at 40% of the view width (min 80). Under 210 px the fader / pan are hidden. |
 | `sidebarRowHeight` | `number` | `72` | Same as the arrangement's `laneHeight` default; the header adapts to it the same way. |
+| `sidebarCorner` | `HTMLElement \| (el) => void \| null` | empty | Content of the cell above the track list. |
 | `resizableSidebar` | `boolean` | `true` | Drag the sidebar's right edge to resize; double-click resets. `setSidebarWidth(px)` does it from code. |
 | `minSidebarWidth` / `maxSidebarWidth` | `number` | `120` / `480` | Drag limits. |
 | `collapsibleSidebar` | `boolean` | `true` | Dragging the edge below half of `minSidebarWidth` hides the sidebar; dragging back out in the same drag shows it again. |

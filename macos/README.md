@@ -120,6 +120,8 @@ the GPU and redraws a few per frame, rasterized off the main thread; the same te
 - Top bar: right-click it → Customize Top Bar… (also in the View menu) opens a window to drag items into, along and out of
   it (`TopBarEditor`). Falling notes have a bar of their own, where the zoom item
   is zoom out + in. A narrow window still leaves out what doesn't fit.
+- Track sidebar: drag its edge to resize (double-click resets). The width is remembered, one for the track list and the
+  piano roll.
 - Scrolling sideways by hand during playback turns following off; F or the follow button turns it back on. While
   following, a mostly vertical swipe scrolls only vertically, so its sideways drift doesn't turn it off.
 - Follows the system appearance (or Settings → Appearance); track colors use the system color panel.
