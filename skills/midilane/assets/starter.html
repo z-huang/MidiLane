@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MIDI player</title>
+<style>
+  body { margin: 0; height: 100dvh; display: flex; flex-direction: column; background: #16181c; color: #e6e6e6; font: 14px system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; }
+  h1 { flex: 1; margin: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #loading { color: #9aa0a6; }
+  #app { flex: 1; min-height: 0; }
+  #app.drop { outline: 2px dashed #7aa2f7; outline-offset: -8px; }
+  #error { margin: 0; padding: 0 16px 10px; color: #ff8080; }
+</style>
+
+<header>
+  <h1 id="title"></h1>
+  <span id="loading" role="status"></span>
+  <input id="file" type="file" accept=".mid,.midi" aria-label="Open a MIDI file" />
+</header>
+<p id="error" role="alert" hidden></p>
+<div id="app"></div>
+
+<script type="module">
+  import { AudioEngine, createMidiLane } from "https://cdn.jsdelivr.net/npm/midilane@0.3.1/dist/standalone/midilane.standalone.js";
+
+  const $ = (id) => document.getElementById(id);
+
+  AudioEngine.configureShared({ preload: true }); // fetch the instruments (about 8 MB, cached) now, not on the first play
+
+  // Placeholder music. Replace `bpm` and `notes` with `midi: "song.mid"` to open a file.
+  const chords = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]];
+  const notes = [
+    { name: "Piano", program: 0, notes: chords.flatMap((c, i) => c.map((pitch) => ({ pitch, start: i * 2, duration: 1.9, velocity: 80 }))) },
+    { name: "Bass", program: 33, notes: chords.flatMap((c, i) => [0, 0.75, 1].map((t) => ({ pitch: c[0] - 12, start: i * 2 + t, duration: 0.4 }))) },
+    { name: "Drums", isDrum: true, notes: Array.from({ length: 16 }, (_, i) => ({ pitch: i % 2 ? 38 : 36, start: i / 2 })) },
+  ];
+
+  const ml = createMidiLane("#app", {
+    title: "Example",
+    bpm: 120,
+    notes,
+    layout: "tracks+pianoroll",
+    fill: true, // the container's height, set by the CSS above
+    resizableDetail: true,
+    keyboardShortcuts: "document", // space = play / pause anywhere on the page
+    onError: showError,
+  });
+  ml.player.on("load", () => ($("title").textContent = ml.player.title));
+
+  ml.player.on("soundfont", ({ loaded, done }) => {
+    $("loading").textContent = done ? "" : `Loading instruments… ${(loaded / 1e6).toFixed(1)} MB`;
+  });
+
+  function showError(error) {
+    $("error").textContent = error ? `Could not play this: ${error.message ?? error}` : "";
+    $("error").hidden = !error;
+  }
+
+  async function open(file) {
+    if (!file) return;
+    showError(null);
+    await ml.load({ midi: file, title: file.name.replace(/\.midi?$/i, "") }).catch(showError);
+  }
+
+  $("file").onchange = (e) => open(e.target.files[0]);
+  addEventListener("dragover", (e) => { e.preventDefault(); $("app").classList.add("drop"); });
+  addEventListener("dragleave", (e) => { if (!e.relatedTarget) $("app").classList.remove("drop"); });
+  addEventListener("drop", (e) => { e.preventDefault(); $("app").classList.remove("drop"); open(e.dataTransfer.files[0]); });
+</script>
+</html>

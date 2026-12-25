@@ -50,7 +50,11 @@ macos/                  native macOS app (Swift, AppKit; no WebView), a port of 
                         it sounding like the vendored one; UI: the views drawn with CoreGraphics; mlrender: layout →
                         PNG, song → raw audio), App/ (NSDocument viewer), QuickLook/.
                         project.yml → `xcodegen generate`. When changing the web UI's look, keep macos/ in step
-docs/                   REQUIREMENTS.md (feature/status tracking: update it when adding features), API.md, CUSTOMIZATION.md, THEMING.md,
+skills/midilane/        agent skill for people who use the library (`npx skills add z-huang/MidiLane`; also in the npm package):
+                        SKILL.md (choosing a layout, which docs page to read, main pitfalls; keep it short) + assets/starter.html (CDN page). It sends
+                        agents to docs/ for the options, so don't copy tables into it. Update it when a layout, a
+                        pitfall or an API it shows changes; bump its CDN version on release (also in the starter page). test/skill/ checks it
+docs/                   REQUIREMENTS.md (feature/status tracking: update it when adding features), API.md (index) + api/ (one page per topic), CUSTOMIZATION.md, THEMING.md, TROUBLESHOOTING.md,
                         BROWSER-BUGS.md (workarounds for unfixed browser bugs: how to check each one, what to remove once it's fixed)
 ```
 
@@ -63,9 +67,10 @@ docs/                   REQUIREMENTS.md (feature/status tracking: update it when
 - Static drawing happens in `draw()` (on viewport/mixer/theme changes); per-frame things (playhead,
   active notes) in `drawFrame(time)`. Call `invalidate()` after changing state.
 - New options: add them to the options interface with a JSDoc comment stating the default, read them with
-  `this.opts.x ?? default`, and document them in docs/API.md (+ a recipe if useful).
+  `this.opts.x ?? default`, and document them on the matching page in docs/api/ (+ a recipe if useful). In a table, one short
+  sentence per option; longer explanations go in a section below it. test/docs/ checks this, links, and missing options.
 - If an option does nothing (or behaves differently) in some layout, say so in its JSDoc and in the
-  "Options by layout" table in docs/API.md. Keep that table current when adding a layout.
+  "Options by layout" table in docs/api/widget.md. Keep that table current when adding a layout.
 - Musical positions go through `Player.positionAt / barStart / barEnd / hasBars`, which prefer the
   `beatGrid` over the tempo map. Don't call `tempoMap.positionAt` directly from views.
 - Track colors go through `BaseView.colorOf` → `trackColorOf` (function → track.color → trackColors → palette).

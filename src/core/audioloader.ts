@@ -1,6 +1,6 @@
 // Progressive audio loading: audio files are fetched in byte-range chunks, and chunks of all tracks are
 // interleaved so the audio at the playhead becomes playable on every track as early as possible. After a seek,
-// chunks around the new position come first. See docs/API.md ("Progressive audio loading").
+// chunks around the new position come first. See docs/api/audio.md ("Progressive loading").
 
 import { decodeAudio, Peaks } from "./audio";
 import { probeFormat, type AudioFormat, type PlacedAudio } from "./audioformats";

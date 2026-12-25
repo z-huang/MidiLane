@@ -2,7 +2,7 @@
 // WAV decodes in JS, so it is tested directly. Compressed formats go through decodeAudioData, faked here:
 // - structural tests use a fake decoder (tail alignment, ownership of frames / packets, exact flags);
 // - "sample-exact" tests decode with ffmpeg (what Chrome's decodeAudioData uses) and check that chunks decoded
-//   on their own and put together equal the whole file decoded at once (docs/API.md promises that).
+//   on their own and put together equal the whole file decoded at once (docs/api/audio.md promises that).
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { probeFormat, type AudioFormat } from "../../src/core/audioformats";
 import { FFMPEG_BIN, ffmpegDecode, fixture, hasFfmpeg, installFakeAudio, makeWav, reader } from "./helpers";

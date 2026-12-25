@@ -73,7 +73,8 @@ experiment results (model-generated MIDI) takes no UI work. Others should be abl
 - ✅ ~90 options with defaults; custom header renderer; custom lane drawer
 - ✅ **Export / download**: `"download"` transport item (direct single format or a format menu) and `exportSong` / `player.export` → WAV, MP3, Opus (offline render, mixer applied) or the MIDI file
 - ✅ Headless `Player`; composable `ArrangementView` / `PianoRollView` / `TransportBar` with a shared `Viewport`
-- ✅ docs: README, API.md, CUSTOMIZATION.md (recipes), THEMING.md, AGENTS.md, this file
+- ✅ docs: README, API.md (index) with a page per topic in api/, CUSTOMIZATION.md (recipes), THEMING.md, AGENTS.md, this file
+- ✅ **Agent skill** (`skills/midilane`, `npx skills add z-huang/MidiLane`): lets a coding agent build the UI a user describes; points to the docs of the installed version, with a starter page
 - ✅ **Native macOS app** (`macos/`, Swift + AppKit, no WebView): track rows with a piano roll that opens on select, like the VS Code extension, plus piano-roll and falling-notes layouts, drawn natively, played with a Swift port of SpessaSynth and the same GeneralUser GS bank, so it sounds like the web version; opens .mid / .midi / .kar / .rmi, reloads on file change, menus and shortcuts, trackpad pinch / scroll, Now Playing + media keys, Finder Quick Look preview. See macos/README.md
 - ✅ Demo page showing every layout + results grid + time-locked generated / ground-truth pair + compare runs (tracks added / removed / reordered while playing); separate options playground page (demo/playground.html) (live controls for ~50 options, generated code, drag-and-drop files)
 
@@ -148,4 +149,7 @@ experiment results (model-generated MIDI) takes no UI work. Others should be abl
 | 2026-12-22 | macOS app fixes: crash on corrupt GS SysEx; the audio engine stops when nothing sounds (it kept the Mac awake); reload only when the file's content changed, keeping zoom and track colors; Now Playing follows seek / stop / close; one Open panel on reopen; Settings follow the menus; falling notes show drums-only songs; VoiceOver support for the drawn controls; version and icon size; app test target (`macos/Tests`) |
 | 2026-12-22 | macOS app: `macos/scripts/make-dmg.sh` and a GitHub workflow (`macos-app.yml`, tag `macos-v*`) build a universal `.dmg`; README section with a screenshot |
 | 2026-12-22 | macOS app: two-finger scrolling moves both axes at once; a slanted horizontal swipe counted as vertical, and in the track list the scroll view then took over the whole gesture |
+| 2026-12-25 | Agent skill `skills/midilane` (SKILL.md + starter page), installed with `npx skills add z-huang/MidiLane` and included in the npm package |
+| 2026-12-25 | API docs split into one page per topic (`docs/api/`), options grouped by purpose, long table cells moved into sections; API.md is the index. Recipes: contents list, fill a box, faders on phones, open the roll on click. `test/docs/` checks links, length and that every option is documented |
 | 2026-12-25 | The `"download"` item leaves Opus out where the browser can't encode it (it was listed and failed with an error); `canExportOpus()` |
+| 2026-12-25 | `docs/TROUBLESHOOTING.md` (problems by symptom); widget page split into options (`widget.md`) and use (`widget-use.md`); recipes for own controls and where to put your code. The agent skill now only picks a layout, points to the docs and names the main pitfalls |

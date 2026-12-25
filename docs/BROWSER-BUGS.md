@@ -18,7 +18,7 @@ The SpessaSynth patches have their own table in [vendor/README.md](../vendor/REA
 | Cause (per the bug) | Chromium's `WebAudioBypassOutputBuffering` path (`AudioDestination::Render()` / `RequestRenderWait()`) across Pause → Resume; `--disable-features=WebAudioBypassOutputBuffering` avoids it |
 | Workaround | `EngineOptions.repairClock` (default true) in `src/core/engine.ts`: `startClockWatchdog` / `reattachOutput`. `setSinkId({ type: "none" })`, then the previous sink, recreates the sink, which restores 1.0x. Chromium may leave the context suspended after that, so a running context is resumed, without the player seeing it as a pause. Runs on `document` "resume" and `pageshow` with `persisted`, plus a wall-clock check every second (< 0.8x for 2 s, at most 3 tries) as a safety net |
 | Tests | `test/player/engine-clock.test.ts` |
-| Docs | docs/API.md (AudioEngine, `repairClock`), docs/REQUIREMENTS.md |
+| Docs | docs/api/engine.md (`repairClock`), docs/REQUIREMENTS.md |
 
 **How to check whether it's fixed**
 
@@ -32,7 +32,7 @@ The SpessaSynth patches have their own table in [vendor/README.md](../vendor/REA
 **What to remove when fixed**: wait until that version is stable and in wide use. Then delete `repairClock`,
 `startClockWatchdog`, `reattachOutput`, the `CLOCK_*` constants, `SinkContext`, and the `clockRepairing` check in
 the statechange listener in `src/core/engine.ts`; delete `test/player/engine-clock.test.ts`; and delete the
-`repairClock` text in docs/API.md and the line in docs/REQUIREMENTS.md. Or keep the option and change its default
+`repairClock` text in docs/api/engine.md and the line in docs/REQUIREMENTS.md. Or keep the option and change its default
 to false, if older browsers still matter.
 
 ## Related, not worked around

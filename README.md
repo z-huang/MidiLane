@@ -61,10 +61,22 @@ that serves npm packages (jsDelivr, unpkg); no install, no build step. The call 
 ```html
 <div id="app" style="height: 400px"></div>
 <script type="module">
-  import { createMidiLane } from "https://cdn.jsdelivr.net/npm/midilane@0.3.0/dist/standalone/midilane.standalone.js";
+  import { createMidiLane } from "https://cdn.jsdelivr.net/npm/midilane@0.3.1/dist/standalone/midilane.standalone.js";
   createMidiLane("#app", { midi: "song.mid" });
 </script>
 ```
+
+**With a coding agent** (Claude Code, Codex, Cursor, …): install the skill, then say what you want.
+
+```bash
+npx skills add z-huang/MidiLane
+```
+
+> Make a page where I can drop a MIDI file and see falling notes, with a big play button and a speed slider.
+
+The skill teaches the agent which layout and options to use, how to build your own UI on the player, and what to check.
+To install it by hand, copy [skills/midilane](skills/midilane) into your agent's skills folder (Claude Code:
+`.claude/skills/`).
 
 **Try it locally:** run `npm run dev` and open http://localhost:5173 for every layout, or `/playground.html` to drop in
 your own files and change options live.
@@ -113,8 +125,9 @@ Shortcuts and details: [macos/README.md](macos/README.md).
 
 ## Docs
 
-- [API](docs/API.md): every option and its default
+- [API](docs/API.md): every option and method, one page per topic
 - [Customization](docs/CUSTOMIZATION.md): recipes such as "color notes by velocity" or "a results page"
+- [Troubleshooting](docs/TROUBLESHOOTING.md): no sound, slow first play, options without effect
 - [Theming](docs/THEMING.md): colors, palettes, CSS variables
 
 ## Credits

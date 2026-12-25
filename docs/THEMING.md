@@ -46,7 +46,7 @@ Change it at runtime with `ml.setTheme(...)` (or `view.setTheme(...)`).
 
 Per-track colors don't need a theme change: use `trackColors` (array or map by id / name), `trackColor` (function),
 `trackOverrides[...].color`, `setTrackColor()` or the click-to-pick color strip. Precedence is described in
-[API.md → Track colors](API.md#track-colors). `palette` is the fallback.
+[Track colors](api/view-options.md#track-colors). `palette` is the fallback.
 
 `TrackColor = { base, light }`: `base` paints the clip title bar and header strip, `light` paints notes and waveforms.
 A plain string (from `trackColor`, `AudioSource.color` or `trackOverrides`) is expanded automatically: on dark

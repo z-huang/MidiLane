@@ -1,7 +1,83 @@
 # Customization recipes
 
-Short, copy-pasteable answers to "how do I make it look/behave like X". Every snippet uses only public options.
-See [API.md](API.md) for the full list.
+Short, copy-pasteable answers to "how do I make it look/behave like X". Every snippet uses only public options; `el` is the
+element to fill, `ml` the widget that `createMidiLane()` returned. All options: [API.md](API.md).
+
+**Start here**
+
+- [Where to put your code](#where-to-put-your-code)
+
+**Content**
+
+- [Compare a generated sample against a reference recording](#compare-a-generated-sample-against-a-reference-recording)
+- [Generated vs. ground truth, stacked and time-locked](#generated-vs-ground-truth-stacked-and-time-locked)
+- [One lane per MIDI channel (format-0 files, or exact mute per channel)](#one-lane-per-midi-channel-format-0-files-or-exact-mute-per-channel)
+- [Rename / recolor / pre-mute tracks](#rename--recolor--pre-mute-tracks)
+- [Normalise loudness without moving the faders](#normalise-loudness-without-moving-the-faders)
+- [Name lanes from instrument instead of SMF track name](#name-lanes-from-instrument-instead-of-smf-track-name)
+- [Load from your own data (e.g. model output as bytes)](#load-from-your-own-data-eg-model-output-as-bytes)
+
+**Layout & size**
+
+- [Shorter lanes / compact list](#shorter-lanes--compact-list)
+- [Different height per track type](#different-height-per-track-type)
+- [Scroll the track list instead of growing](#scroll-the-track-list-instead-of-growing)
+- [Fill the page (or any box with a set height)](#fill-the-page-or-any-box-with-a-set-height)
+- [Fill a box with a piano roll or falling notes](#fill-a-box-with-a-piano-roll-or-falling-notes)
+- [Keep the volume faders on phones](#keep-the-volume-faders-on-phones)
+- [Open the piano roll when a track is clicked](#open-the-piano-roll-when-a-track-is-clicked)
+- [No headers at all (pure timeline)](#no-headers-at-all-pure-timeline)
+- [Toggleable track sidebar (any timeline layout)](#toggleable-track-sidebar-any-timeline-layout)
+- [Hide the transport / pick its buttons](#hide-the-transport--pick-its-buttons)
+- [Piano roll height, key size and range](#piano-roll-height-key-size-and-range)
+- [Seconds instead of bars](#seconds-instead-of-bars)
+- [Hide the time grid / only bar lines](#hide-the-time-grid--only-bar-lines)
+- [Grid from given beat / downbeat times (beat tracker, model output)](#grid-from-given-beat--downbeat-times-beat-tracker-model-output)
+
+**Look**
+
+- [Light theme / brand colors](#light-theme--brand-colors)
+- [Fixed colors per track](#fixed-colors-per-track)
+- [Custom palette](#custom-palette)
+- [Color notes by velocity / pitch / anything](#color-notes-by-velocity--pitch--anything)
+- [DAW-style clip boxes](#daw-style-clip-boxes)
+- [One clip per track spanning the whole song](#one-clip-per-track-spanning-the-whole-song)
+- [Waveform style](#waveform-style)
+- [Rearrange the header parts](#rearrange-the-header-parts)
+- [Custom header (e.g. metrics per track)](#custom-header-eg-metrics-per-track)
+- [Draw extra things on lanes (annotations, highlights)](#draw-extra-things-on-lanes-annotations-highlights)
+- [Replace the stylesheet](#replace-the-stylesheet)
+- [Outline the widget that is playing](#outline-the-widget-that-is-playing)
+
+**Behaviour**
+
+- [Results page with many examples (shared engine)](#results-page-with-many-examples-shared-engine)
+- [Use your own soundfont / self-host the worklet](#use-your-own-soundfont--self-host-the-worklet)
+- [Plain wheel zooms (no modifier)](#plain-wheel-zooms-no-modifier)
+- [Keep the playhead centred](#keep-the-playhead-centred)
+- [Pin the playhead at a different x (default follow mode)](#pin-the-playhead-at-a-different-x-default-follow-mode)
+- [Loop and slow down](#loop-and-slow-down)
+- [Your own play button, seek bar and clock](#your-own-play-button-seek-bar-and-clock)
+- [React to playback (sync your own UI)](#react-to-playback-sync-your-own-ui)
+- [Build your own composition (custom layout)](#build-your-own-composition-custom-layout)
+- [Headless (no UI)](#headless-no-ui)
+- [React / Vue / Svelte](#react--vue--svelte)
+
+## Where to put your code
+
+From the least work to the most; stop at the first that does the job.
+
+1. **Options:** `theme`, `trackColors`, `transport` (which buttons, in which order), and the options of one view in `tracks`,
+   `pianoRoll` or `falling`.
+2. **Slots for your own code:** any `HTMLElement` in the `transport` items, `tracks.renderHeader` (your own track header),
+   `tracks.drawLane` (draw on a lane), `pianoRoll.colorBy` (color of each note), `pianoRoll.tooltip`.
+3. **CSS:** classes start with `ml-`, colors are `--ml-*` variables. Lanes, notes, ruler and keyboard are drawn on a canvas:
+   only `theme` and the color options reach them. Don't put your own elements inside `ml-` elements, which are rebuilt.
+4. **Your own controls:** `transport: false`, and drive `ml.player` from your UI. See
+   [Your own play button, seek bar and clock](#your-own-play-button-seek-bar-and-clock).
+5. **Your own layout:** put the player and the views together yourself. See
+   [Build your own composition](#build-your-own-composition-custom-layout).
+6. **No MidiLane UI at all:** only the `Player`. See [Headless](#headless-no-ui).
 
 ## Content
 
@@ -99,6 +175,41 @@ createMidiLane("#app", { midi, layout: "tracks+pianoroll", fill: true, resizable
 ```
 
 The track rows scroll in the room the transport and the piano roll leave.
+
+### Fill a box with a piano roll or falling notes
+
+`pianoroll` and `falling` have no `fill`; they take a height in pixels, and the transport, ruler and track legend come on top
+of it. The legend wraps on phones, so measure instead of guessing:
+
+```ts
+const box = document.querySelector<HTMLElement>("#app")!; // has a height of its own, e.g. 100dvh
+let height = 300;
+const ml = createMidiLane(box, { midi, layout: "falling", falling: { height } });
+
+function fit() {
+  const next = Math.max(120, box.clientHeight - (ml.root.offsetHeight - height));
+  if (next === height) return;
+  height = next;
+  ml.falling!.update({ height }); // pianoroll: ml.pianoRoll!.setHeight(height)
+}
+const observer = new ResizeObserver(fit);
+observer.observe(box);
+observer.observe(ml.root); // the legend changes with the song
+```
+
+### Keep the volume faders on phones
+
+Narrow track headers hide volume and pan. This puts the fader on a line with M / S:
+
+```ts
+tracks: { narrowHeaderWidth: 0, headerLayout: [["name"], ["mute", "solo", "fader"]] }
+```
+
+### Open the piano roll when a track is clicked
+
+```ts
+createMidiLane(el, { midi, layout: "tracks+pianoroll", detailOpen: "onSelect", resizableDetail: true });
+```
 
 ### No headers at all (pure timeline)
 
@@ -282,6 +393,8 @@ tracks: {
 }
 ```
 
+`drawLane` runs for every lane. Draw a text label only in the first: `if (track.id === ml.player.tracks[0]?.id) …`.
+
 ### Replace the stylesheet
 
 ```ts
@@ -301,7 +414,7 @@ All DOM classes are prefixed `ml-` (`.ml-header`, `.ml-h-name`, `.ml-fader`, `.m
 
 The widget's root has the class `ml-playing` while its player plays (also while a drag on the timeline holds the
 sound). It has no style of its own: use it to show which of several widgets you hear, e.g. with
-[`syncTime`](API.md#syncing-several-players) or a results page.
+[`syncTime`](api/several-players.md) or a results page.
 
 ```css
 .my-page .ml-root { transition: border-color .15s, outline-color .15s; outline: 1px solid transparent; }
@@ -362,6 +475,30 @@ const ml = createMidiLane(el, { midi, loop: true });
 ml.player.playbackRate = 0.75;
 ```
 
+### Your own play button, seek bar and clock
+
+```ts
+import { createMidiLane, formatTime } from "midilane";
+
+const ml = createMidiLane("#roll", { midi: "/song.mid", layout: "pianoroll", transport: false });
+const { player } = ml;
+
+playButton.onclick = () => player.toggle();
+seekBar.oninput = () => player.seek(Number(seekBar.value) * player.duration); // 0…1
+speed.onchange = () => (player.playbackRate = Number(speed.value));
+
+const showPlaying = () => (playButton.textContent = player.playing ? "Pause" : "Play");
+for (const event of ["play", "pause", "ended", "load"] as const) player.on(event, showPlaying);
+player.on("timeupdate", ({ time }) => {
+  seekBar.value = String(player.duration ? time / player.duration : 0);
+  clock.textContent = `${formatTime(time)} / ${formatTime(player.duration)}`;
+});
+player.on("status", ({ status }) => (playButton.ariaBusy = String(status === "loading"))); // soundfont download
+```
+
+Volume and mute: `player.setMuted / setSolo / setGainDb / setPan(track.id, value)`. Listen to `"mixer"` to stay in step with
+changes made in the views.
+
 ### React to playback (sync your own UI)
 
 ```ts
@@ -400,11 +537,23 @@ console.log(player.song?.tracks.map((t) => [t.name, t.notes.length]));
 
 ### React / Vue / Svelte
 
-Create in a mount effect and `destroy()` on unmount:
+Create the widget in a mount effect and `destroy()` it on unmount:
 
 ```tsx
-useEffect(() => {
-  const ml = createMidiLane(ref.current!, { midi: url, layout });
-  return () => ml.destroy();
-}, [url, layout]);
+import { createMidiLane } from "midilane";
+import { useEffect, useRef } from "react";
+
+export function MidiPlayer({ src }: { src: string }) {
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const ml = createMidiLane(host.current!, { midi: src, layout: "pianoroll" });
+    return () => ml.destroy();
+  }, [src]);
+  return <div ref={host} />;
+}
 ```
+
+- **Changes that shouldn't restart playback:** keep `ml` in a ref (not in state) and call `setTheme`, `updateViews`,
+  `setTrackColor` or `load` from a second effect.
+- **Dependencies:** no options object. Written inline it is new on every render, and the widget is created again each time.
+- **Server rendering:** importing is safe, creating is not. In Next.js use a `"use client"` component.
