@@ -3,7 +3,7 @@
 The `midilane` npm package. The [VS Code extension](https://github.com/z-huang/MidiLane/blob/master/vscode-extension/CHANGELOG.md)
 and the [macOS app](https://github.com/z-huang/MidiLane/blob/master/macos/CHANGELOG.md) have their own.
 
-## Unreleased
+## 0.4.1 (2026-12-27)
 
 ### Changed
 
