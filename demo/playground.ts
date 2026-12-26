@@ -94,7 +94,7 @@ const GROUPS: { title: string; scope: Scope | "general"; layouts?: LayoutName[];
       { key: "drumStyle", label: "drumStyle", scope: "tracks", def: "dots", options: { dots: "dots", bars: "bars" } },
       { key: "style", label: "waveform.style", scope: "waveform", def: "mirror", options: { mirror: "mirror", bars: "bars", line: "line" }, hint: "audio tracks" },
       { key: "symmetric", label: "waveform.symmetric", scope: "waveform", def: "auto", options: { auto: "auto", true: "true", false: "false" }, autoAtDefault: true, hint: "auto: on for bars, off otherwise" },
-      { key: "normalize", label: "waveform.normalize", scope: "waveform", def: true },
+      { key: "normalize", label: "waveform.normalize", scope: "waveform", def: "true", options: { true: "true", track: "track", false: "false" }, hint: "true: one scale for all audio tracks" },
       { key: "gain", label: "waveform.gain", scope: "waveform", def: 0.9, range: [0.1, 3, 0.1] },
     ],
   },
@@ -192,6 +192,7 @@ function runtime(c: Ctl, val: Value): unknown {
   if (c.key === "symmetric") return val === "true";
   if (c.key === "keyPadding") return val === "auto" ? "auto" : Number(val);
   if (c.key === "usedPitchesOnly") return val === "drums" ? "drums" : val === "true";
+  if (c.key === "normalize") return val === "track" ? "track" : val === "true";
   if (c.key === "meter") return val === "false" ? false : val;
   return val;
 }
@@ -204,6 +205,7 @@ function source(c: Ctl, val: Value): string {
   if (c.key === "symmetric") return String(val === "true");
   if (c.key === "keyPadding") return val === "auto" ? '"auto"' : String(Number(val));
   if (c.key === "usedPitchesOnly") return val === "drums" ? '"drums"' : String(val === "true");
+  if (c.key === "normalize") return val === "track" ? '"track"' : String(val === "true");
   if (c.key === "meter") return val === "false" ? "false" : JSON.stringify(val);
   return typeof val === "string" ? JSON.stringify(val) : String(val);
 }

@@ -340,7 +340,13 @@ tracks: { clipMode: "full", clipLabel: (t) => `${t.name} · ${t.kind === "midi" 
 ### Waveform style
 
 ```ts
-tracks: { waveform: { style: "bars", normalize: true, gain: 0.8 } }
+tracks: { waveform: { style: "bars", gain: 0.8 } }
+```
+
+All audio tracks share one scale, so a quiet track looks quiet. To let each one fill its row instead:
+
+```ts
+tracks: { waveform: { normalize: "track" } }
 ```
 
 Filled envelope, symmetric about the center line (absolute peak above and below):

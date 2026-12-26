@@ -113,7 +113,11 @@ export class Peaks {
   private mins: Float32Array;
   private maxs: Float32Array;
   private rawMax = 0;
-  /** Absolute peak of the whole buffer (for normalisation). */
+  /** Absolute peak of what has been written so far; 0 for silence or when nothing is loaded. */
+  get peak(): number {
+    return this.rawMax;
+  }
+  /** Like {@link peak}, but 1 instead of 0 (safe to divide by when normalising). */
   get absMax(): number {
     return this.rawMax || 1;
   }

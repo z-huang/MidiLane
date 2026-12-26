@@ -112,14 +112,15 @@ your own headers.)
 
 | option | type | default | description |
 |---|---|---|---|
-| `waveform` | `{ style?: "mirror"\|"bars"\|"line", symmetric?: boolean, normalize?: boolean, gain?: number, unloaded?: "hatch"\|"none" }` | `mirror, —, true, 0.9, "hatch"` | See below. |
+| `waveform` | `{ style?: "mirror"\|"bars"\|"line", symmetric?: boolean, normalize?: boolean\|"track", gain?: number, unloaded?: "hatch"\|"none" }` | `mirror, —, true, 0.9, "hatch"` | See below. |
 | `waveformAnimation` | `number` | `450` | ms; new audio grows out of the center line, left to right, instead of popping in. 0 = instant. |
 
 | `waveform` field | |
 |---|---|
 | `style` | `"mirror"` = filled envelope, `"bars"` = rounded bars, `"line"` = one stroke per pixel column. |
 | `symmetric` | Draw each column's absolute peak above and below the center line instead of the real positive / negative peaks. Default `true` for `"bars"`, else `false`. |
-| `normalize`, `gain` | Scale the loudest peak to the full height; then multiply by `gain`. |
+| `normalize` | `true` = one scale for all audio tracks: the loudest peak among them fills the row, so quiet tracks look quiet. `"track"` = scale each track to its own peak. `false` = no scaling. |
+| `gain` | Extra vertical gain, applied after `normalize`. |
 | `unloaded` | How parts that aren't [loaded yet](audio.md#progressive-loading) are drawn. |
 
 ## Selecting tracks

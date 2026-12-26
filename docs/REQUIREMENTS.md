@@ -51,7 +51,7 @@ experiment results (model-generated MIDI) takes no UI work. Others should be abl
 
 ### Display
 - ✅ Arrangement: clips (none (default) / segments / single / full), mini piano roll inside clips, drum dots
-- ✅ Waveforms (mirror / bars / line), normalised, optionally symmetric (`waveform.symmetric`)
+- ✅ Waveforms (mirror / bars / line), normalised on one scale for all audio tracks (or per track, `waveform.normalize: "track"`), optionally symmetric (`waveform.symmetric`)
 - ✅ Piano roll: auto key range (padding adapts to height: `keyPadding: "auto"`), realistic piano keyboard (`keyStyle`), C labels / GM drum names, compact rows for used pitches only (`usedPitchesOnly`, default for drum-only rolls), drum tracks as a fitted list of kit pieces instead of a keyboard (`keyStyle: "drums"`), drum hits as dots on the onset (`drumStyle`: dots (default) / diamonds / bars), active-note highlight, tooltips, legend (optional hover-to-emphasize track: `legendHoverHighlight`), pedal strip (sustain / sostenuto / soft from CC64/66/67: `showPedals`)
 - ✅ Note coloring by track / velocity / pitch / custom function
 - ✅ Ruler in bars (tempo & time-signature aware) or seconds
@@ -159,3 +159,4 @@ experiment results (model-generated MIDI) takes no UI work. Others should be abl
 | 2026-12-25 | macOS app: the width of the track sidebar is remembered |
 | 2026-12-25 | Nothing is written above the track sidebar any more (the piano roll said "Tracks"), on the web, in VS Code and in the macOS app; `pianoRoll.sidebarCorner` puts your own content there (macOS: `MidiLaneView.sidebarCorner`) |
 | 2026-12-25 | VS Code extension: choose what the top bar shows by dragging items in a dialog (right-click the bar, the editor's `…` menu or the command palette), saved in the setting `midilane.topBar`; `MidiLane.setTransportItems()` changes the transport at runtime |
+| 2026-12-27 | Waveforms of all audio tracks share one scale, so a quiet track no longer looks as loud as the others; `waveform.normalize: "track"` scales each to its own peak as before |

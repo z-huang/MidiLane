@@ -181,8 +181,11 @@ export interface ArrangementViewOptions extends BaseViewOptions {
      * Default false for `"mirror"` and `"line"`, true for `"bars"`.
      */
     symmetric?: boolean;
-    /** Scale to the file's peak. Default true. */
-    normalize?: boolean;
+    /**
+     * `true`: one scale for all audio tracks, the loudest peak among them fills the row, so quiet tracks look quiet;
+     * `"track"`: each track is scaled to its own peak; `false`: no scaling (full scale fills the row). Default true.
+     */
+    normalize?: boolean | "track";
     /** Extra vertical gain. Default 0.9. */
     gain?: number;
     /**
@@ -869,6 +872,16 @@ export class ArrangementView extends BaseView {
     }));
   }
 
+  /** Factor that `waveform.normalize` scales a track's samples by. */
+  private waveNorm(track: Extract<Track, { kind: "audio" }>): number {
+    const mode = this.opts.waveform?.normalize ?? true;
+    if (mode === false) return 1;
+    if (mode === "track") return 1 / track.peaks.absMax;
+    let peak = 0;
+    for (const t of this.player.tracks) if (t.kind === "audio") peak = Math.max(peak, t.peaks.peak);
+    return 1 / (peak || 1);
+  }
+
   private drawWave(ctx: CanvasRenderingContext2D, track: Extract<Track, { kind: "audio" }>, color: TrackColor, x0: number, x1: number, y: number, h: number) {
     const vp = this.viewport;
     const cfg = this.opts.waveform ?? {};
@@ -876,7 +889,7 @@ export class ArrangementView extends BaseView {
     const cols = Math.max(1, Math.ceil(x1 - x0));
     const t0 = vp.xToTime(x0) - track.offset, t1 = vp.xToTime(x0 + cols) - track.offset;
     const { min, max } = track.peaks.range(t0, t1, cols);
-    const scale = (cfg.normalize === false ? 1 : 1 / track.peaks.absMax) * (cfg.gain ?? 0.9) * (h / 2);
+    const scale = this.waveNorm(track) * (cfg.gain ?? 0.9) * (h / 2);
     const mid = y + h / 2;
     const grow = this.waveReveal(track.id, t0 + track.offset, t1 + track.offset, cols);
     if (grow) for (let i = 0; i < cols; i++) if (grow[i] < 1 && !isNaN(max[i])) { max[i] *= grow[i]; min[i] *= grow[i]; }

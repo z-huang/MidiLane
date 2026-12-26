@@ -304,6 +304,33 @@ describe("ArrangementView", () => {
     expect(await lowest()).toBeLessThanOrEqual(mid + 0.5 + 1e-6); // only the positive half is drawn
     expect(await lowest(true)).toBeGreaterThan(mid + 20); // mirrored below the center line
   });
+
+  // Guards: a near-silent audio track was scaled to its own peak and looked as loud as the others.
+  test("waveform normalize: one scale for all audio tracks, or per track", async () => {
+    const p = new Player({ mediaSession: false });
+    p.appendAudio("Loud", new Float32Array(4410).fill(0.5));
+    p.appendAudio("Quiet", new Float32Array(4410).fill(0.05));
+    p.appendAudio("Silent", new Float32Array(4410));
+    const heights = async (normalize?: boolean | "track") => {
+      const v = await arrangement(p, { clipMode: "none", showGrid: false, waveformAnimation: 0, waveform: { normalize, gain: 1 } });
+      const lanes = ["audio-0", "audio-1", "audio-2"].map((id) => v.rowElement(id)!);
+      for (const el of lanes) setSize(el.querySelector(".ml-lane")!, 540);
+      v.relayout();
+      await frame();
+      const half = (71 - 6) / 2, mid = 3 + half; // pad 3, row height 72 → canvas 71
+      const out = lanes.map((el) => {
+        const ys = fakeContextOf(el.querySelector("canvas")!).callsOf("lineTo").map((c) => c.args[1] as number);
+        return (mid - Math.min(...ys)) / half;
+      });
+      v.destroy();
+      return out;
+    };
+    const flat = 0.5 / ((71 - 6) / 2); // silence: a hairline
+    const close = (got: number[], want: number[]) => got.forEach((g, i) => expect(g).toBeCloseTo(want[i], 5));
+    close(await heights(), [1, 0.1, flat]);
+    close(await heights("track"), [1, 1, flat]);
+    close(await heights(false), [0.5, 0.05, flat]);
+  });
 });
 
 describe("mouse drag on the timeline scrubs", () => {

@@ -3,6 +3,13 @@
 The `midilane` npm package. The [VS Code extension](https://github.com/z-huang/MidiLane/blob/master/vscode-extension/CHANGELOG.md)
 and the [macOS app](https://github.com/z-huang/MidiLane/blob/master/macos/CHANGELOG.md) have their own.
 
+## Unreleased
+
+### Changed
+
+- The waveforms of all audio tracks share one scale, so a quiet track looks quiet; each used to be scaled to its own
+  peak. `waveform: { normalize: "track" }` brings that back.
+
 ## 0.4.0 (2026-12-25)
 
 ### Added
