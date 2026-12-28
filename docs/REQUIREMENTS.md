@@ -77,6 +77,8 @@ experiment results (model-generated MIDI) takes no UI work. Others should be abl
 - ✅ docs: README, API.md (index) with a page per topic in api/, CUSTOMIZATION.md (recipes), THEMING.md, AGENTS.md, this file
 - ✅ **Agent skill** (`skills/midilane`, `npx skills add z-huang/MidiLane`): lets a coding agent build the UI a user describes; points to the docs of the installed version, with a starter page
 - ✅ **Native macOS app** (`macos/`, Swift + AppKit, no WebView): track rows with a piano roll that opens on select, like the VS Code extension, plus piano-roll and falling-notes layouts, drawn natively, played with a Swift port of SpessaSynth and the same GeneralUser GS bank, so it sounds like the web version; opens .mid / .midi / .kar / .rmi, reloads on file change, menus and shortcuts, trackpad pinch / scroll, Now Playing + media keys, Finder Quick Look preview. See macos/README.md
+- ✅ **Gradio component** (`gradio-component/`, Python package `gradio_midilane`, Gradio 6.10+): plays MIDI files, bytes, `pretty_midi` / `mido` objects, plain notes and audio arrays returned from Python; follows Gradio's dark mode; MIDI upload as an input. Not on PyPI yet
+- ✅ Gradio component: a generator that yields a growing song (`notes`, MIDI files, audio arrays / WAV) appends to it while it plays; of growing audio only the new part is downloaded
 - ✅ Demo page showing every layout + results grid + time-locked generated / ground-truth pair + compare runs (tracks added / removed / reordered while playing); separate options playground page (demo/playground.html) (live controls for ~50 options, generated code, drag-and-drop files)
 
 ## Change log
@@ -161,3 +163,4 @@ experiment results (model-generated MIDI) takes no UI work. Others should be abl
 | 2026-12-25 | VS Code extension: choose what the top bar shows by dragging items in a dialog (right-click the bar, the editor's `…` menu or the command palette), saved in the setting `midilane.topBar`; `MidiLane.setTransportItems()` changes the transport at runtime |
 | 2026-12-27 | Waveforms of all audio tracks share one scale, so a quiet track no longer looks as loud as the others; `waveform.normalize: "track"` scales each to its own peak as before |
 | 2026-12-28 | `pinnedTracks` (track rows): chosen tracks stay at the top while the others scroll under them. Web only; not in the macOS app yet |
+| 2026-12-28 | Gradio component `gradio_midilane` (`gradio-component/`), built with `npm run build:gradio`; generators append to the song that plays |

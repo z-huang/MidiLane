@@ -11,12 +11,13 @@ MidiLane is a MIDI player that looks like a DAW. It plays the file with a SoundF
 tracks and a piano roll. You can mute, solo and mix each track while it plays. Use it to listen to a MIDI file, check
 what a music model generated, or show results on a demo page.
 
-It runs in three places:
+It runs in four places:
 
 | Where | What you get | Install |
 |---|---|---|
 | 🌐 **[Web](#web)** | A player on your own page, with one line of code | `npm install midilane`, or [load it from a CDN](#web) |
 | 🧩 **[VS Code](#vs-code)** | Click a MIDI file to open and play it | [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=zionhuang.midilane) or [Open VSX](https://open-vsx.org/extension/zionhuang/midilane) |
+| 🐍 **[Gradio](#gradio)** | A component for Python demos of music models | [Build it from this repo](gradio-component/README.md#install) |
 | 🖥️ **[Mac](#mac)** | A native app, with previews in Finder | [Download the `.dmg`](https://github.com/z-huang/MidiLane/releases?q=macos) (macOS 14+, see [first launch](#mac)) |
 
 **[▶ Try it in your browser](https://z-huang.github.io/MidiLane/)**
@@ -99,6 +100,20 @@ code --install-extension midilane.vsix
 ```
 
 Settings and details: [vscode-extension/README.md](vscode-extension/README.md).
+
+## Gradio
+
+Return a MIDI file, notes or audio from your Python function, and people can play it, mix it and see the notes. It can
+also take a MIDI upload as input.
+
+```python
+from gradio_midilane import MidiLane
+
+midi = MidiLane(label="Result")
+button.click(generate, prompt, midi)  # generate() returns "output.mid"
+```
+
+Install, parameters and value formats: [gradio-component/README.md](gradio-component/README.md).
 
 ## Mac
 

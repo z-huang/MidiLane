@@ -10,3 +10,9 @@ macos/*.xcodeproj/
 macos/**/.build/
 macos/**/.swiftpm/
 __pycache__/
+
+# Gradio component: browser bundle (npm run build:gradio) and the stubs Gradio writes next to components
+gradio-component/gradio_midilane/static/
+gradio-component/gradio_midilane/*.pyi
+*.egg-info/
+.venv/

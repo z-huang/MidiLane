@@ -16,11 +16,17 @@
     "isolatedModules": true,
     "types": [
       "vite/client"
-    ]
+    ],
+    "paths": {
+      "midilane": [
+        "./src/index.ts"
+      ]
+    }
   },
   "include": [
     "src",
     "demo",
-    "test"
+    "test",
+    "gradio-component/frontend"
   ]
 }

@@ -52,6 +52,11 @@ macos/                  native macOS app (Swift, AppKit; no WebView), a port of 
                         project.yml → `xcodegen generate`. When changing the web UI's look, keep macos/ in step
 vscode-extension/       VS Code extension: src/extension.ts (custom editor, settings, commands), webview/main.ts (the widget),
                         webview/topbar.ts ("Customize Top Bar" dialog; keep in step with macos TopBarEditor)
+gradio-component/       Python package gradio_midilane, a gr.HTML subclass (no Svelte): gradio_midilane/midilane.py (value → JSON payload
+                        with FileData), frontend/main.ts (payload → widget) and
+                        frontend/stream.ts, wav.ts, json.ts (what a generator's step adds to the song: notes, audio); bundled into
+                        gradio_midilane/static/ by `npm run build:gradio`, not in git. demo.py. Tests: test/gradio/ (frontend) and
+                        `python -m pytest gradio-component/tests`. Not named gradio/: that would shadow `import gradio`
 skills/midilane/        agent skill for people who use the library (`npx skills add z-huang/MidiLane`; also in the npm package):
                         SKILL.md (choosing a layout, which docs page to read, main pitfalls; keep it short) + assets/starter.html (CDN page). It sends
                         agents to docs/ for the options, so don't copy tables into it. Update it when a layout, a
@@ -80,8 +85,8 @@ docs/                   REQUIREMENTS.md (feature/status tracking: update it when
 
 ## Changelogs
 
-The npm package (`CHANGELOG.md`), the VS Code extension (`vscode-extension/CHANGELOG.md`) and the macOS app
-(`macos/CHANGELOG.md`) have their own versions and changelogs, written for their users: what changed for them, no internals. A release needs a `## <version> (<date>)`
+The npm package (`CHANGELOG.md`), the VS Code extension (`vscode-extension/CHANGELOG.md`), the Gradio component
+(`gradio-component/CHANGELOG.md`) and the macOS app (`macos/CHANGELOG.md`) have their own versions and changelogs, written for their users: what changed for them, no internals. A release needs a `## <version> (<date>)`
 section; its text becomes the GitHub release notes (`scripts/release-notes.sh`).
 
 ## Verify

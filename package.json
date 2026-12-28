@@ -36,6 +36,7 @@
     "build": "npm run typecheck && vite build && vite build --config vite.standalone.config.ts && cp THIRD-PARTY-NOTICES.txt dist/standalone/ && tsc -p tsconfig.build.json",
     "build:standalone": "vite build --config vite.standalone.config.ts && cp THIRD-PARTY-NOTICES.txt dist/standalone/",
     "build:demo": "vite build --config vite.demo.config.ts",
+    "build:gradio": "vite build --config gradio-component/vite.config.ts",
     "typecheck": "node scripts/check-spessasynth.mjs && tsc --noEmit",
     "test": "vitest run",
     "gen:demo-media": "node scripts/gen-demo-media.mjs",
