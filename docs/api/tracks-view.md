@@ -16,9 +16,20 @@ Plus the [options all views share](view-options.md).
 | `maxHeight` | `number` | – | Scroll the track area beyond this height. |
 | `trackFilter` | `(track) => boolean` | – | Hide tracks. |
 | `trackSort` | `(a, b) => number` | – | Reorder. |
+| `pinnedTracks` | `string[] \| (track) => boolean` | – | Keep these tracks at the top while the others scroll. See [Pinned tracks](#pinned-tracks). |
 | `emptyText` | `string` | "Nothing loaded" | Shown when nothing is loaded. |
 | `emptyHeaderText` | `string` | "No tracks" | Placeholder in the header column when there are no tracks (`""` = none). |
 | `emptyHeight` | `number` | `96` | Height of the track area when nothing is loaded (header column and divider stay). |
+
+### Pinned tracks
+
+Like frozen rows in a spreadsheet: `pinnedTracks: ["midi-0", "audio-0"]`, or a function that returns `true` for the tracks
+to pin. Change them at runtime with `ml.arrangement.update({ pinnedTracks: [...] })`; `[]` unpins all.
+
+- Pinned tracks come first, in their usual order (`trackSort` applies among them); a line separates them from the rest.
+- They stay in place only when the track area itself scrolls: with `maxHeight`, or in a widget with `fill`. When the whole
+  page scrolls, they are just the first rows.
+- At least one other track always has room to scroll. Pinned tracks that don't fit above it scroll with the rest.
 
 ## Header column
 

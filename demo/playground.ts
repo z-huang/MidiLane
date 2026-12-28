@@ -76,6 +76,7 @@ const GROUPS: { title: string; scope: Scope | "general"; layouts?: LayoutName[];
       { key: "narrowHeaderWidth", label: "narrowHeaderWidth", scope: "tracks", def: 210, range: [0, 400, 10], hint: "narrower: hide volume + pan" },
       { key: "maxHeaderWidth", label: "maxHeaderWidth", scope: "tracks", def: 480, range: [200, 800, 10], hint: "resizableHeader" },
       { key: "laneHeight", label: "laneHeight", scope: "tracks", def: 72, range: [16, 160, 2], hint: "header: <64 no mixer, <40 one line, <28 name only" },
+      { key: "pinnedTracks", label: "pinnedTracks", scope: "tracks", def: "none", options: { none: "none", first: "midi-0", two: "midi-1, midi-3", drums: "drums", audio: "audio tracks" }, hint: "stay at the top while the others scroll; few tracks: raise laneHeight to see it" },
       { key: "showMixer", label: "showMixer", scope: "tracks", def: true },
       { key: "showMuteSolo", label: "showMuteSolo", scope: "tracks", def: true },
       { key: "meter", label: "meter", scope: "tracks", def: "false", options: { false: "false", fader: "fader", strip: "strip" }, hint: "level meter per track: in the fader / a strip at the right edge" },
@@ -174,6 +175,13 @@ const CLIP_LABELS: Record<string, { fn: (t: Track, i: number, n: number) => stri
   none: { fn: () => "", src: '() => ""' },
   index: { fn: (_t, i, n) => (n > 1 ? `${i + 1}/${n}` : ""), src: '(track, i, n) => (n > 1 ? `${i + 1}/${n}` : "")' },
 };
+const PINNED: Record<string, { value: string[] | ((t: Track) => boolean); src: string }> = {
+  none: { value: [], src: "[]" },
+  first: { value: ["midi-0"], src: '["midi-0"]' },
+  two: { value: ["midi-1", "midi-3"], src: '["midi-1", "midi-3"]' },
+  drums: { value: (t) => t.kind === "midi" && t.isDrum, src: '(track) => track.kind === "midi" && track.isDrum' },
+  audio: { value: (t) => t.kind === "audio", src: '(track) => track.kind === "audio"' },
+};
 /** Effective transport items for a `transport.items` value ("default" = the layout's default). */
 function transportItems(val: Value): string[] {
   if (val !== "default") return String(val).split(",").filter(Boolean);
@@ -186,6 +194,7 @@ function runtime(c: Ctl, val: Value): unknown {
   if (c.autoAtDefault && val === c.def) return undefined;
   if (c.scope === "transport" && c.key === "items") return val === "default" ? undefined : transportItems(val);
   if (c.key === "clipLabel") return CLIP_LABELS[val as string].fn;
+  if (c.key === "pinnedTracks") return PINNED[val as string].value;
   if (c.key === "pitchRange") return val === "piano" ? [21, 108] : "fit";
   if (c.key === "showLegend") return val === "auto" ? "auto" : val === "true";
   if (c.key === "sidebar") return val === "true";
@@ -199,6 +208,7 @@ function runtime(c: Ctl, val: Value): unknown {
 function source(c: Ctl, val: Value): string {
   if (c.scope === "transport" && c.key === "items") return `[${transportItems(val).map((x) => JSON.stringify(x)).join(", ")}]`;
   if (c.key === "clipLabel") return CLIP_LABELS[val as string].src;
+  if (c.key === "pinnedTracks") return PINNED[val as string].src;
   if (c.key === "pitchRange") return val === "piano" ? "[21, 108]" : '"fit"';
   if (c.key === "showLegend") return String(val === "auto" ? '"auto"' : val);
   if (c.key === "sidebar") return String(val === "true");

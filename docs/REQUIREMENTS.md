@@ -160,3 +160,4 @@ experiment results (model-generated MIDI) takes no UI work. Others should be abl
 | 2026-12-25 | Nothing is written above the track sidebar any more (the piano roll said "Tracks"), on the web, in VS Code and in the macOS app; `pianoRoll.sidebarCorner` puts your own content there (macOS: `MidiLaneView.sidebarCorner`) |
 | 2026-12-25 | VS Code extension: choose what the top bar shows by dragging items in a dialog (right-click the bar, the editor's `…` menu or the command palette), saved in the setting `midilane.topBar`; `MidiLane.setTransportItems()` changes the transport at runtime |
 | 2026-12-27 | Waveforms of all audio tracks share one scale, so a quiet track no longer looks as loud as the others; `waveform.normalize: "track"` scales each to its own peak as before |
+| 2026-12-28 | `pinnedTracks` (track rows): chosen tracks stay at the top while the others scroll under them. Web only; not in the macOS app yet |

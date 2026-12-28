@@ -212,6 +212,12 @@ export interface ArrangementViewOptions extends BaseViewOptions {
   trackFilter?: (track: Track) => boolean;
   /** Custom track order. */
   trackSort?: (a: Track, b: Track) => number;
+  /**
+   * Tracks kept at the top while the others scroll under them, like frozen rows in a spreadsheet: ids, or a function
+   * that returns true for them. They come first, in their usual order. Only visible when the track area itself
+   * scrolls (`maxHeight`, or a widget with `fill`). Default none.
+   */
+  pinnedTracks?: string[] | ((track: Track) => boolean);
   /** Custom lane renderer. Return `true` to skip the default drawing (grid is already drawn). */
   drawLane?: (lane: LaneDrawContext) => boolean | void;
   /** Text when nothing is loaded. */
@@ -386,10 +392,19 @@ export class ArrangementView extends BaseView {
     else this.cornerEl.append(h("div", { class: "ml-title", text: this.player.title || "" }));
   }
 
-  /** Visible tracks in display order. */
+  private isPinned(track: Track): boolean {
+    const pin = this.opts.pinnedTracks;
+    return typeof pin === "function" ? pin(track) : pin?.includes(track.id) ?? false;
+  }
+
+  /** Visible tracks in display order (pinned ones first). */
   get visibleTracks(): Track[] {
     let t = this.player.tracks.filter((tr) => this.opts.trackFilter?.(tr) ?? true);
     if (this.opts.trackSort) t = [...t].sort(this.opts.trackSort);
+    if (this.opts.pinnedTracks) {
+      const pinned = new Set(t.filter((tr) => this.isPinned(tr)));
+      t = [...pinned, ...t.filter((tr) => !pinned.has(tr))];
+    }
     return t;
   }
 
@@ -429,6 +444,7 @@ export class ArrangementView extends BaseView {
     this.renderCorner();
     const scrollTop = this.body.scrollTop;
     this.body.replaceChildren();
+    this.body.style.scrollPaddingTop = "";
     this.rows = [];
     const tracks = this.visibleTracks;
     if (!tracks.length) {
@@ -565,7 +581,35 @@ export class ArrangementView extends BaseView {
     this.ownContentWidth = width;
     this.viewport.reportWidth(this, width);
     this.ruler.resize(width, rh);
+    this.syncPinned();
     for (const r of this.rows) r.canvas.resize(r.lane.clientWidth, r.height - 1);
+  }
+
+  /**
+   * Make the pinned rows stick below each other. Those that would leave no room for one scrolling row scroll like
+   * the rest, or the other tracks could not be reached.
+   */
+  private syncPinned(): void {
+    if (!this.opts.pinnedTracks) return; // rows are rebuilt when the option changes
+    const pinned = this.rows.filter((r) => this.isPinned(r.track));
+    const room = this.body.clientHeight - (this.rows[pinned.length]?.height ?? 0);
+    let top = 0;
+    let last: Row | null = null;
+    for (const r of pinned) {
+      const fits = top + r.height <= room;
+      r.el.classList.toggle("ml-pinned", fits);
+      r.el.classList.remove("ml-pinned-last");
+      r.el.style.top = fits ? top + "px" : "";
+      if (!fits) {
+        top = Infinity; // the rows after it scroll too
+        continue;
+      }
+      top += r.height;
+      last = r;
+    }
+    if (last && last !== this.rows[this.rows.length - 1]) last.el.classList.add("ml-pinned-last");
+    // keyboard focus on a control scrolls its row out from under the pinned ones
+    this.body.style.scrollPaddingTop = last ? parseFloat(last.el.style.top) + last.height + "px" : "";
   }
 
   protected draw(): void {

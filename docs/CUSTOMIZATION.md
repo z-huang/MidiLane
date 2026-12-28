@@ -22,6 +22,7 @@ element to fill, `ml` the widget that `createMidiLane()` returned. All options: 
 - [Shorter lanes / compact list](#shorter-lanes--compact-list)
 - [Different height per track type](#different-height-per-track-type)
 - [Scroll the track list instead of growing](#scroll-the-track-list-instead-of-growing)
+- [Keep some tracks at the top while scrolling](#keep-some-tracks-at-the-top-while-scrolling)
 - [Fill the page (or any box with a set height)](#fill-the-page-or-any-box-with-a-set-height)
 - [Fill a box with a piano roll or falling notes](#fill-a-box-with-a-piano-roll-or-falling-notes)
 - [Keep the volume faders on phones](#keep-the-volume-faders-on-phones)
@@ -167,6 +168,14 @@ tracks: { laneHeight: (t) => (t.kind === "audio" ? 90 : t.kind === "midi" && t.i
 ```ts
 tracks: { maxHeight: 400 }
 ```
+
+### Keep some tracks at the top while scrolling
+
+```ts
+tracks: { maxHeight: 400, pinnedTracks: ["audio-0"] } // or (track) => track.kind === "audio"
+```
+
+Details: [Pinned tracks](api/tracks-view.md#pinned-tracks).
 
 ### Fill the page (or any box with a set height)
 

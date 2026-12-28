@@ -95,6 +95,43 @@ describe("ArrangementView", () => {
     expect([...v.root.querySelectorAll<HTMLElement>(".ml-row")].map((r) => r.dataset.trackId)).toEqual(["midi-1"]);
   });
 
+  describe("pinnedTracks", () => {
+    const song = () => ["A", "B", "C", "D"].map((name) => ({ name, notes: [{ pitch: 60, start: 0, end: 1 }] }));
+    const rows = (v: ArrangementView) => [...v.root.querySelectorAll<HTMLElement>(".ml-row")];
+    const stuck = (v: ArrangementView) => rows(v).filter((r) => r.classList.contains("ml-pinned")).map((r) => [r.dataset.trackId, r.style.top]);
+    const pinnedView = async (pinnedTracks: ArrangementViewOptions["pinnedTracks"], height: number) => {
+      const v = await arrangement(await loadedPlayer(song(), { bpm: 120 }), { laneHeight: 50, pinnedTracks });
+      setSize(q(v, ".ml-arr-body"), 800, height);
+      v.relayout();
+      return v;
+    };
+
+    test("come first in their usual order and stick below each other", async () => {
+      const v = await pinnedView(["midi-3", "midi-1"], 150);
+      expect(v.visibleTracks.map((t) => t.id)).toEqual(["midi-1", "midi-3", "midi-0", "midi-2"]);
+      expect(stuck(v)).toEqual([["midi-1", "0px"], ["midi-3", "50px"]]);
+      expect(rows(v).map((r) => r.classList.contains("ml-pinned-last"))).toEqual([false, true, false, false]);
+    });
+
+    test("take a function, and change at runtime", async () => {
+      const v = await pinnedView((t) => t.name === "C", 150);
+      expect(stuck(v)).toEqual([["midi-2", "0px"]]);
+      v.update({ pinnedTracks: [] });
+      expect(stuck(v)).toEqual([]);
+      expect(v.visibleTracks.map((t) => t.id)).toEqual(["midi-0", "midi-1", "midi-2", "midi-3"]);
+    });
+
+    test("leave room for one scrolling row, also after the height changes", async () => {
+      const v = await pinnedView(["midi-0", "midi-1", "midi-2"], 149);
+      expect(stuck(v)).toEqual([["midi-0", "0px"]]);
+      expect(rows(v)[0].classList.contains("ml-pinned-last")).toBe(true);
+      setSize(q(v, ".ml-arr-body"), 800, 200);
+      v.relayout();
+      expect(stuck(v)).toEqual([["midi-0", "0px"], ["midi-1", "50px"], ["midi-2", "100px"]]);
+      expect(rows(v).map((r) => r.classList.contains("ml-pinned-last"))).toEqual([false, false, true, false]);
+    });
+  });
+
   // Rows of 48–63 px used to squeeze both header rows (name + M/S, instrument + fader + pan) into too little
   // height. Headers now pick a layout that fits the row.
   test("header density follows the row height: full / medium / compact / tiny", async () => {

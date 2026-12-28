@@ -3,6 +3,13 @@
 The `midilane` npm package. The [VS Code extension](https://github.com/z-huang/MidiLane/blob/master/vscode-extension/CHANGELOG.md)
 and the [macOS app](https://github.com/z-huang/MidiLane/blob/master/macos/CHANGELOG.md) have their own.
 
+## Unreleased
+
+### Added
+
+- `tracks: { pinnedTracks: ["audio-0"] }` keeps tracks at the top while the others scroll, like frozen rows in a
+  spreadsheet. Takes track ids or a function; needs a track area that scrolls (`maxHeight` or `fill`).
+
 ## 0.4.1 (2026-12-27)
 
 ### Changed

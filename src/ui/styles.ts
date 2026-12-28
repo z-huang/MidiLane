@@ -65,6 +65,8 @@ const CSS = /* css */ `
 .ml-arr-body{position:relative;overflow-y:auto;overflow-x:hidden;flex:1;scrollbar-width:thin}
 .ml-row{display:flex;position:relative;border-bottom:1px solid var(--ml-border)}
 .ml-row:last-child{border-bottom:0}
+.ml-row.ml-pinned{position:sticky;z-index:1;background:var(--ml-lane)}
+.ml-row.ml-pinned-last{box-shadow:0 2px 0 var(--ml-border)}
 .ml-header{flex:none;position:relative;display:flex;gap:8px;padding:6px 10px 6px 8px;background:var(--ml-panel);border-right:1px solid var(--ml-border);cursor:pointer;min-width:0;overflow:hidden}
 .ml-row.ml-selected .ml-header{background:var(--ml-selected)}
 .ml-strip{flex:none;width:4px;border-radius:2px;align-self:stretch;margin:2px 0}
