@@ -463,10 +463,10 @@ export class AudioEngine extends Emitter<EngineEvents> {
     // suspended / interrupted: the clock is frozen, don't extrapolate with wall time
     if (ctx.state !== "running") return ctx.currentTime;
     const ts = ctx.getOutputTimestamp?.();
-    if (ts && ts.contextTime !== undefined && ts.performanceTime !== undefined && ts.contextTime > 0) {
-      return ts.contextTime + (performance.now() - ts.performanceTime) / 1000;
-    }
-    return ctx.currentTime;
+    // Chrome reports performanceTime 0 until the output device runs: extrapolating from it would give the page's age
+    if (ts?.contextTime && ts.performanceTime) return ts.contextTime + (performance.now() - ts.performanceTime) / 1000;
+    // nothing audible yet: without the latency the clock would run ahead, then jump back
+    return Math.max(0, ctx.currentTime - (ctx.outputLatency || 0));
   }
 
   private masterTap: LevelTap | null = null;

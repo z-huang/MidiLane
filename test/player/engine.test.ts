@@ -126,6 +126,29 @@ describe("now()", () => {
     expect(engine.now()).toBeCloseTo(0.5, 9);
   });
 
+  // Regression: on the first play the time showed the page's age (e.g. 0:01.8), then went back to 0.
+  test("a timestamp without performanceTime (Chrome, output device starting) is not extrapolated", async () => {
+    const { engine, ctx } = createTestEngine();
+    await engine.initAudio();
+    await advance(0.5);
+    ctx.getOutputTimestamp = () => ({ contextTime: 0.005, performanceTime: 0 });
+    expect(engine.now()).toBeCloseTo(0.5, 9);
+  });
+
+  // Regression: the time ran to 0.1 s and back to 0 while the start wasn't audible yet.
+  test("doesn't go back when the first sound comes out", async () => {
+    const { engine, ctx } = createTestEngine();
+    await engine.initAudio();
+    ctx.outputLatency = 0.17;
+    let last = 0;
+    for (let i = 0; i < 30; i++) {
+      await advance(0.016);
+      expect(engine.now()).toBeGreaterThanOrEqual(last - 1e-6);
+      last = engine.now();
+    }
+    expect(last).toBeCloseTo(0.31, 2);
+  });
+
   // Regression: bc66b2e. Suspended / interrupted: the clock is frozen, so no extrapolation with wall time.
   test("suspended: the frozen context time, not extrapolated", async () => {
     const { engine, ctx } = createTestEngine();

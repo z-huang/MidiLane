@@ -352,7 +352,11 @@ export class Player extends Emitter<PlayerEvents> implements EngineClient {
   private _buffering = false;
   private loadToken = 0;
   private offStatus: () => void;
-  private minDuration = 0;
+  /**
+   * The song is at least this long, in seconds ({@link PlayerSource.minDuration}). Set it to keep {@link duration} from
+   * shrinking while you replace content; it takes effect with the next change of the content. Default 0.
+   */
+  minDuration = 0;
   private born = new WeakMap<Note, number>();
   // live scheduler (songs built from / grown with notes)
   private liveTimer = 0;

@@ -91,6 +91,29 @@ describe("overflow menu", () => {
   };
   const visibleTitles = (b: TransportBar) => [...b.el.querySelectorAll<HTMLButtonElement>("button")].filter((x) => x.style.display !== "none").map((x) => x.title);
 
+  // Regression: the bar was fitted before the song loaded; the position and tempo then pushed buttons off its edge.
+  test("fits again when its texts get wider, not only when the bar does", () => {
+    const observed: Element[] = [];
+    let resized = () => {};
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(cb: () => void) { resized = cb; }
+      observe(el: Element) { observed.push(el); }
+      disconnect() {}
+    });
+    try {
+      const b = bar({ viewport: fittedViewport(), items: ["play", "time", "position", "tempo", "fit"] });
+      expect(observed).toEqual([b.el, ...b.el.querySelectorAll(".ml-time")]);
+      expect(observed).toHaveLength(4);
+      sized(b, 200);
+      expect(b.overflowed).toEqual([]);
+      Object.defineProperty(b.el, "clientWidth", { configurable: true, get: () => 160 });
+      resized();
+      expect(b.overflowed.map((x) => x.title)).toEqual(["Zoom to fit (0)"]); // play always stays
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   test("everything fits: no ⋯ button", () => {
     const b = bar({ viewport: fittedViewport(), items: ["play", "stop", "fit", "zoomComfort"] });
     sized(b, 400);

@@ -116,6 +116,8 @@ player.replaceTrack("audio-0", {});                                 // empty, th
 
 `replaceTrack(track: string | Track, input) → Track | null`
 
+- Replacing with an empty track and filling it afterwards makes the song shorter for a moment, and the views jump. Set
+  `player.minDuration = player.duration` before it, and back after it.
 - `name`, `color`, `meta`, and `program` / `isDrum` (MIDI) or `offset` (audio) default to the old track's. Mixer fields in
   `input` are ignored.
 - The old content falls silent at once (audio fades out); the new one is heard from the current position. `src` loads in

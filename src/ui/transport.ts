@@ -238,6 +238,8 @@ export class TransportBar {
     if (typeof ResizeObserver !== "undefined") {
       this.ro = new ResizeObserver(() => this.fit());
       this.ro.observe(this.el);
+      // the time, position and tempo get wider when a song loads
+      for (const text of this.el.querySelectorAll(".ml-time")) this.ro.observe(text);
     }
     this.subs.push(
       p.on("timeupdate", ({ time }) => this.updateTime(time)),

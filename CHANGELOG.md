@@ -3,6 +3,18 @@
 The `midilane` npm package. The [VS Code extension](https://github.com/z-huang/MidiLane/blob/master/vscode-extension/CHANGELOG.md)
 and the [macOS app](https://github.com/z-huang/MidiLane/blob/master/macos/CHANGELOG.md) have their own.
 
+## Unreleased
+
+### Added
+
+- `player.minDuration` can be set at runtime, e.g. so that the views don't jump while you empty a track and fill it again.
+
+### Fixed
+
+- On the first play the time and the playhead jumped ahead by a few seconds, then went back to the start.
+- On a narrow screen the transport bar's last buttons were cut off once the song had loaded; they now go into the "⋯"
+  menu.
+
 ## 0.4.2 (2026-12-28)
 
 ### Added
