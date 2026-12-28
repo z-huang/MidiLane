@@ -87,7 +87,8 @@ docs/                   REQUIREMENTS.md (feature/status tracking: update it when
 
 The npm package (`CHANGELOG.md`), the VS Code extension (`vscode-extension/CHANGELOG.md`), the Gradio component
 (`gradio-component/CHANGELOG.md`) and the macOS app (`macos/CHANGELOG.md`) have their own versions and changelogs, written for their users: what changed for them, no internals. A release needs a `## <version> (<date>)`
-section; its text becomes the GitHub release notes (`scripts/release-notes.sh`).
+section; its text becomes the GitHub release notes (`scripts/release-notes.sh`). How to release each: the comment at the top of its workflow in
+`.github/workflows/`.
 
 ## Verify
 

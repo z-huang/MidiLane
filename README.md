@@ -17,7 +17,7 @@ It runs in four places:
 |---|---|---|
 | 🌐 **[Web](#web)** | A player on your own page, with one line of code | `npm install midilane`, or [load it from a CDN](#web) |
 | 🧩 **[VS Code](#vs-code)** | Click a MIDI file to open and play it | [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=zionhuang.midilane) or [Open VSX](https://open-vsx.org/extension/zionhuang/midilane) |
-| 🐍 **[Gradio](#gradio)** | A component for Python demos of music models | [Build it from this repo](gradio-component/README.md#install) |
+| 🐍 **[Gradio](#gradio)** | A component for Python demos of music models | `pip install gradio_midilane` |
 | 🖥️ **[Mac](#mac)** | A native app, with previews in Finder | [Download the `.dmg`](https://github.com/z-huang/MidiLane/releases?q=macos) (macOS 14+, see [first launch](#mac)) |
 
 **[▶ Try it in your browser](https://z-huang.github.io/MidiLane/)**

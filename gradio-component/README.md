@@ -22,7 +22,15 @@ demo.launch()
 
 ## Install
 
-It needs Python 3.10+ and Gradio 6.10+. It is not on PyPI yet; build it from the repository (Node.js 22+):
+```bash
+pip install gradio_midilane
+```
+
+It needs Python 3.10+ and Gradio 6.10+.
+
+### From the repository
+
+Building it needs Node.js 22+:
 
 ```bash
 npm ci

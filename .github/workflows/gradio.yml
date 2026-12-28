@@ -1,0 +1,134 @@
+# Publishes the Gradio component (gradio-component/, Python package gradio_midilane) to PyPI.
+#
+# Release: bump __version__ in gradio-component/gradio_midilane/__init__.py, add its dated section to
+# gradio-component/CHANGELOG.md, commit, then push a matching tag:
+#   git tag gradio-v0.1.0 && git push origin gradio-v0.1.0
+# The tag must equal the version. The wheel and sdist are also attached to a GitHub release for the tag.
+#
+# Manual run (Actions → "Publish Gradio component" → Run workflow): builds and tests the package and uploads it as a
+# workflow artifact; publishes nothing.
+#
+# Authentication: PyPI trusted publishing (GitHub OIDC), no token. The project trusts this workflow file in
+# z-huang/MidiLane (pypi.org → gradio-midilane → Publishing; before the first release, a "pending publisher" at
+# pypi.org/manage/account/publishing); renaming this file breaks that. Attestations are attached automatically.
+name: Publish Gradio component
+
+on:
+  push:
+    tags: ["gradio-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gradio-publish
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read the version and check that the tag matches
+        id: version
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' gradio-component/gradio_midilane/__init__.py)
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            if [ "$GITHUB_REF_NAME" != "gradio-v${version}" ]; then
+              echo "::error::tag ${GITHUB_REF_NAME} does not match __version__ ${version} (expected gradio-v${version})"
+              exit 1
+            fi
+            if grep -qF "## ${version} (unreleased)" gradio-component/CHANGELOG.md; then
+              echo "::error::gradio-component/CHANGELOG.md still says that ${version} is unreleased"
+              exit 1
+            fi
+            scripts/release-notes.sh gradio-component/CHANGELOG.md "$version"
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # the patched worklet processor is generated from vendor/ and not committed; the bundle inlines it
+      - run: npm run build:worklet
+      - run: npx vitest run test/gradio
+      - run: npm run build:gradio
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pipx run build gradio-component --outdir dist
+      - run: pipx run twine check --strict dist/*
+      - name: Check that the browser bundle is in the package
+        run: |
+          for file in index.js THIRD-PARTY-NOTICES.txt; do
+            unzip -l dist/*.whl | grep "gradio_midilane/static/$file"
+            tar -tzf dist/*.tar.gz | grep "gradio_midilane/static/$file"
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          # the oldest versions pyproject.toml allows, and the newest
+          - { python: "3.10", gradio: "gradio==6.10.0" }
+          - { python: "3.13", gradio: "gradio>=6.10,<7" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      # the wheel, not the source: that has no browser bundle here
+      - run: pip install dist/*.whl "${{ matrix.gradio }}" pytest pretty_midi mido
+      - run: python -m pytest gradio-component/tests
+
+  publish:
+    needs: [build, test]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # trusted publishing
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  release:
+    needs: [build, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # GitHub release
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          scripts/release-notes.sh gradio-component/CHANGELOG.md "$VERSION" > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "Gradio component ${VERSION}" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
