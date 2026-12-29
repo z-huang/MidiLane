@@ -3,6 +3,7 @@
 [![npm](https://img.shields.io/npm/v/midilane)](https://www.npmjs.com/package/midilane)
 [![VS Code Marketplace](https://vsmarketplacebadges.dev/version-short/zionhuang.midilane.svg?label=VS%20Code%20Marketplace)](https://marketplace.visualstudio.com/items?itemName=zionhuang.midilane)
 [![Open VSX](https://img.shields.io/open-vsx/v/zionhuang/midilane?label=Open%20VSX)](https://open-vsx.org/extension/zionhuang/midilane)
+[![PyPI](https://img.shields.io/pypi/v/gradio-midilane?label=PyPI)](https://pypi.org/project/gradio-midilane/)
 [![License: MIT](https://img.shields.io/github/license/z-huang/MidiLane)](LICENSE)
 
 **Open a MIDI file, see every track, and hear it with real instruments.**

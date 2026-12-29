@@ -1,5 +1,7 @@
 # gradio_midilane
 
+[![PyPI](https://img.shields.io/pypi/v/gradio-midilane?label=PyPI)](https://pypi.org/project/gradio-midilane/)
+
 A [Gradio](https://www.gradio.app) component that plays MIDI in the browser and shows it as tracks, a piano roll or falling
 notes. Made for demos of music models: return a MIDI file from your function and people can hear it, see it, and mute or
 solo each track. It is [MidiLane](https://github.com/z-huang/MidiLane) as a Python package.
